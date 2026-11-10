@@ -29,6 +29,15 @@ export function PluginConfigurationPage({
   const current = useRef<PluginSettings | undefined>(undefined)
   const mounted = useRef(true)
   const tail = useRef(Promise.resolve())
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleAndroidBack = (event: Event) => {
+      event.preventDefault()
+      back()
+    }
+    window.addEventListener('nons-android-back', handleAndroidBack)
+    return () => window.removeEventListener('nons-android-back', handleAndroidBack)
+  }, [back])
   const request = useCallback(
     (operation: string, args: unknown = {}) =>
       nativeCall<PluginSettings>('plugin_settings', {

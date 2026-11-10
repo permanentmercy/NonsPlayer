@@ -47,6 +47,7 @@ test('reopening lyrics retains the same mounted renderer and pauses it while the
       }
     },
     '@/lib/player': { usePlayer: () => ({ repeatMode: 'off', shuffle: false }) },
+    './use-mobile-player-gestures': { useMobilePlayerGestures() {} },
     '../now-playing/current-track-like': { CurrentTrackLike: () => null },
     '../now-playing/music-options': { QualitySelect: () => null },
     '../now-playing/now-playing-menu': { NowPlayingMenu: () => null },

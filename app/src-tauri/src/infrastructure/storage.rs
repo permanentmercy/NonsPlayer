@@ -137,9 +137,7 @@ impl Store {
                 )
                 .map_err(|e| e.to_string())?;
         }
-        if !has_column(&connection, "local_playlists", "updated_at")
-            .map_err(|e| e.to_string())?
-        {
+        if !has_column(&connection, "local_playlists", "updated_at").map_err(|e| e.to_string())? {
             connection
                 .execute(
                     "ALTER TABLE local_playlists ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",

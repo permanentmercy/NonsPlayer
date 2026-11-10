@@ -1,6 +1,171 @@
 /* The Android trial reuses the workspace with a touch-sized two-row header. */
 :root[data-platform='android'] {
   --mobile-topbar-height: 44px;
+  /* WebView paints a grey flash on every tap, and long-press selects text instead of
+     reaching our long-press handlers; both are wrong for an application surface. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+/* Hard viewport lock on mobile WebView: never allow document-level scrolling,
+   overscroll bounce, or native window scrollbars. The app shell owns all geometry. */
+:root[data-platform='android'],
+:root[data-platform='android'] body,
+:root[data-platform='android'] #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  position: fixed;
+  inset: 0;
+  scrollbar-width: none !important;
+}
+
+:root[data-platform='android']::-webkit-scrollbar,
+:root[data-platform='android'] body::-webkit-scrollbar,
+:root[data-platform='android'] #root::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+:root[data-platform='android']
+  :is(
+    button,
+    [role='button'],
+    [role='menuitem'],
+    .track-row,
+    .queue-track-card,
+    .library-cover-open,
+    .library-cover-play
+  ) {
+  -webkit-user-select: none;
+  user-select: none;
+  /* Kill the 300ms double-tap-to-zoom wait without disabling ordinary single taps. */
+  touch-action: manipulation;
+}
+/* Keep the native scroll chain inside the app instead of bouncing the page behind it. */
+:root[data-platform='android'] :is(#music-content, .music-library) {
+  overscroll-behavior-y: contain;
+}
+
+/* Long press is no longer the only way into the song menu, and a finger needs a real
+   hit area. The desktop layout keeps its denser 36px rows. */
+:root[data-platform='android'] .song-context-menu {
+  min-width: 220px;
+}
+:root[data-platform='android'] .song-context-menu [role='menuitem'] {
+  min-height: 48px;
+  padding: 12px;
+  font-size: 15px;
+}
+:root[data-platform='android'] .song-context-menu svg {
+  width: 20px;
+  height: 20px;
+}
+:root[data-platform='android'] .track-menu-cell {
+  width: 48px;
+  padding: 0 4px 0 0;
+}
+:root[data-platform='android'] .track-menu-button {
+  width: 44px;
+  height: 44px;
+}
+/* A 13px native checkbox is unusable with a finger; the label carries the hit area. */
+:root[data-platform='android'] .track-select-hit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline: auto;
+  cursor: pointer;
+}
+:root[data-platform='android'] .track-select-hit input {
+  width: 20px;
+  height: 20px;
+}
+
+/* Horizontal tab paging. `pan-y` is what lets our pointermove handler claim the
+   horizontal axis: without it the WebView would cancel the gesture and scroll instead.
+   Vertical scrolling inside the page keeps working because the axis stays available.
+   touch-action is resolved as the intersection along the chain from the touch target
+   up to its scroll container; since `.music-library` (overflow-y: auto) IS that
+   container, the chain stops there and an outer `#music-content` rule never joins in.
+   Use descendant selectors so every nesting level is covered. */
+:root[data-platform='android'] #music-content,
+:root[data-platform='android'] #music-content :is(.music-library, .relative.overflow-auto) {
+  touch-action: pan-y;
+}
+:root[data-platform='android'] #music-content {
+  will-change: transform;
+}
+:root[data-platform='android'] #music-content[data-swiping='true'] {
+  /* Transitions are disabled inline while the finger is down. */
+  contain: paint;
+}
+
+/* Finger-sized hit areas without changing the visual design: the playback bar keeps
+   its 36px circles but the surrounding tap zone grows to 44px. */
+:root[data-platform='android'] :is(.mobile-playback-toggle, .mobile-playback-queue) {
+  position: relative;
+}
+:root[data-platform='android'] :is(.mobile-playback-toggle, .mobile-playback-queue)::after {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  content: '';
+}
+:root[data-platform='android'] .mobile-playback-queue::after {
+  inset: -4px -2px;
+}
+
+/* Cover "play" affordances are hover-only on desktop; a finger never hovers. */
+:root[data-platform='android'] :is(.track-cover-play, .queue-track-cover-play) {
+  opacity: 1;
+}
+
+/* The song menu is the only way to reach per-row actions on touch, so its items
+   and the tab strips must clear 44px. */
+:root[data-platform='android'] .mobile-navigation-item {
+  min-height: 48px;
+}
+:root[data-platform='android'] .library-tab {
+  min-height: 44px;
+}
+:root[data-platform='android'] :is(.sort-button, .track-sequence-header) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The soft keyboard resizes the viewport (interactive-widget=resizes-content), so a
+   centred dialog must cap its height and scroll instead of hiding controls behind it. */
+:root[data-platform='android'] :is([data-slot='dialog-content'], [role='dialog'][data-slot]) {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Touch platforms have no persistent scrollbar affordance. `workspace.css` turns the
+   page scrollbar back on with `scrollbar-width: auto` plus a 10px `::-webkit-scrollbar`
+   inside `@supports`, so both have to be overridden here — `scrollbar-width: none`
+   alone loses to the `@supports` branch. Use descendant selectors so nested page
+   scrollers are covered at every depth. */
+:root[data-platform='android'] #music-content,
+:root[data-platform='android']
+  #music-content
+  :is(.music-library, .relative.overflow-auto, .track-table-container) {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scrollbar-color: transparent transparent;
+}
+:root[data-platform='android'] #music-content::-webkit-scrollbar,
+:root[data-platform='android']
+  #music-content
+  :is(.music-library, .relative.overflow-auto, .track-table-container)::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 :root[data-platform='android'] .titlebar {
   position: relative;
@@ -10,6 +175,56 @@
   flex-shrink: 0;
   padding-top: var(--nons-safe-area-top, env(safe-area-inset-top));
   background: var(--background);
+}
+.android-titlebar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--mobile-topbar-height);
+  padding-left: calc(16px + var(--nons-safe-area-left, env(safe-area-inset-left)));
+  padding-right: calc(4px + var(--nons-safe-area-right, env(safe-area-inset-right)));
+}
+.android-titlebar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.android-titlebar-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+.android-titlebar-actions button {
+  width: 44px;
+  height: 44px;
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+:root[data-platform='android'] .android-titlebar-actions button:focus,
+:root[data-platform='android'] .android-titlebar-actions button:focus-visible,
+:root[data-platform='android'] .android-titlebar-actions button[data-popup-open],
+:root[data-platform='android'] .android-titlebar-actions button[aria-expanded='true'] {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-shadow: 0 0 #0000 !important;
+}
+@media (hover: none) {
+  :root[data-platform='android'] .android-titlebar-actions button:hover:not(:active) {
+    background-color: transparent !important;
+    color: inherit !important;
+  }
 }
 :root[data-platform='android'] .music-workspace {
   padding-top: 0;

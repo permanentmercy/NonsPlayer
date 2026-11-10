@@ -1,6 +1,7 @@
 # Bilibili 适配器契约版本对齐与加载修复计划 (v1.0.1)
 
 ## 1. 问题背景与分析
+
 - **问题现象**：在手机上安装 v1.0.0 打包出的 APK 后，打开适配器设置或启动时报错提示 `加载失败：音乐服务不可用`。
 - **根本原因排查**：
   1. `加载失败：音乐服务不可用` 映射自 Rust 内部抛出的 `ErrorCode::Internal`。
@@ -10,6 +11,7 @@
   5. 此外，旧 `manifest.json` 写为了 `contractVersion: 1` 和 `capabilities: ["lyrics"]`，导致与 WASM 内部声明冲突。
 
 ## 2. 执行计划步骤
+
 - [x] **步骤一：同步上游契约与代码库升级**
   - 同步变基上游最新提交至 `origin/main`（包含 1.12.1 契约升级、`nons:host@1.1.0` 接口支持、网络权限简化、歌词匹配 `lyricMatch` 等）。
   - 合并本地 Android 随包资源释放（`materialize`）逻辑至 `app/src-tauri/src/application/mod.rs` 与 `platform/android/`。
@@ -28,4 +30,5 @@
   - 输出产物至 `.local/android/Nons-1.12.1-android-arm64-debug.apk`。
 
 ## 3. 当前状态
+
 - **已全部完成 (Done)**。详细执行成果与产物说明参见同目录下 [result.md](result.md)。

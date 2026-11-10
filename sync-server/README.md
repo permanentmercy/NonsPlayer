@@ -19,14 +19,18 @@
 OpenWrt 官方软件源自带 Python 3 和 SQLite3，无需编译即可运行。
 
 ### 1. 安装 Python 环境（若尚未安装）
+
 登录路由器终端（SSH）：
+
 ```sh
 opkg update
 opkg install python3 python3-sqlite3
 ```
 
 ### 2. 拷贝脚本
+
 将 `server.py` 拷贝至路由器目录 `/etc/nons-sync/server.py`：
+
 ```sh
 mkdir -p /etc/nons-sync
 # 上传 server.py 到 /etc/nons-sync/
@@ -34,7 +38,9 @@ chmod +x /etc/nons-sync/server.py
 ```
 
 ### 3. 开机自启服务配置
+
 将 `nons-sync.init` 拷贝为 `/etc/init.d/nons-sync` 并赋予执行权限：
+
 ```sh
 chmod +x /etc/init.d/nons-sync
 /etc/init.d/nons-sync enable
@@ -42,6 +48,7 @@ chmod +x /etc/init.d/nons-sync
 ```
 
 检查运行状态：
+
 ```sh
 /etc/init.d/nons-sync status
 curl http://127.0.0.1:17777/health
@@ -81,12 +88,15 @@ systemctl status nons-sync
 服务启动后，可在任意终端执行以下测试：
 
 ### 1. 服务健康检查
+
 ```bash
 curl http://127.0.0.1:17777/health
 # 或者通过你的外网域名测试
 curl https://sync.example.com/health
 ```
+
 响应示例：
+
 ```json
 {
   "status": "ok",
@@ -98,11 +108,13 @@ curl https://sync.example.com/health
 ```
 
 ### 2. 获取所有同步歌单
+
 ```bash
 curl https://sync.example.com/api/v1/playlists
 ```
 
 ### 3. 保存/更新歌单
+
 ```bash
 curl -X POST https://sync.example.com/api/v1/playlists \
   -H "Content-Type: application/json" \
@@ -125,5 +137,6 @@ curl -X POST https://sync.example.com/api/v1/playlists \
 ## 安全认证（可选）
 
 如需给同步服务增加密码保护，防止未授权访问：
+
 - 启动时指定参数 `--token 你的自定义密钥`，或设置环境变量 `SYNC_TOKEN=你的自定义密钥`；
 - 开启后，客户端在请求头中携带 `Authorization: Bearer 你的自定义密钥` 或 `X-Sync-Token: 你的自定义密钥` 即可完成认证。

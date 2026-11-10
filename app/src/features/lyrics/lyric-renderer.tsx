@@ -9,7 +9,6 @@ import { useReducedMotion } from 'motion/react'
 import { useSongActions } from '@/components/music/song-actions'
 import { currentPosition, nativeCall, useProgress } from '@/lib/player'
 import { useFontSettings } from '@/features/settings/appearance/use-font-settings'
-import { isAndroid } from '@/lib/platform'
 import { lyricLineText, lyricsText } from './lyric-copy'
 import { ManualLyricPlayer } from './manual-lyric-player'
 import { useLyricsSettings } from './use-lyrics-settings'
@@ -145,7 +144,7 @@ export default function LyricRenderer({
           onLyricLineClick={(event) => {
             const manualPlayer = renderer?.lyricPlayer as ManualLyricPlayer | undefined
             manualPlayer?.releaseManualScroll?.()
-            if (!isTauri() || isAndroid()) return
+            if (!isTauri()) return
             void nativeCall('player_seek', {
               positionMs: Math.max(0, event.line.getLine().startTime + offsetMs)
             }).catch(onError)

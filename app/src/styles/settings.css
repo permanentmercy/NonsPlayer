@@ -57,6 +57,13 @@
   padding-left: var(--nons-safe-area-left, env(safe-area-inset-left));
   padding-right: var(--nons-safe-area-right, env(safe-area-inset-right));
 }
+/* The sheet lives in a Portal above #music-content, so its own scroll container has
+   to opt into pan-y for the right-to-left dismiss gesture to reach the pointer
+   listener. Without this the WebView claims the gesture and cancels pointermove. */
+:root[data-platform='android'] .settings-sheet,
+:root[data-platform='android'] .settings-home-scroll {
+  touch-action: pan-y;
+}
 .settings-home-group + .settings-home-group {
   margin-top: 24px;
 }
@@ -75,4 +82,31 @@
   padding: 12px;
   border-radius: 12px;
   font-size: 0.875rem;
+}
+
+/* YouTube-style drawer: the panel follows the finger, driven by a shared progress
+   value published on :root. 0 = off-screen left, 1 = fully open. */
+.settings-sheet {
+  transform: translate3d(calc((var(--nons-drawer-progress, 0) - 1) * 100%), 0, 0);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.settings-sheet-backdrop {
+  background-color: rgb(0 0 0 / 0.38);
+  opacity: var(--nons-drawer-progress, 0);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+/* While a finger owns the gesture the panel must track it 1:1, with no lag. */
+:root[data-drawer-dragging='true'] .settings-sheet,
+:root[data-drawer-dragging='true'] .settings-sheet-backdrop {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-sheet,
+  .settings-sheet-backdrop {
+    transition-duration: 120ms;
+  }
 }

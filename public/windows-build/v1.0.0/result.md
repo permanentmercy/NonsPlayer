@@ -1,9 +1,11 @@
 # Windows Release 构建与打包修复实施结果 (v1.0.0)
 
 ## 1. 任务背景与问题排查
+
 用户在将 `release-packages/Nons-Windows-x64-Release.exe` 替换至本地安装目录 `D:\software\nons\Nons.exe` 后，反馈无法正常使用。
 
 ### 根本原因定位
+
 1. **构建工具链脱节**：
    - 此前为了加速构建，直接调用了 `cargo build --manifest-path app/src-tauri/Cargo.toml --release`。
    - 直接调用 Cargo 不会触发 Tauri CLI 注入的前置构建钩子（`beforeBuildCommand: pnpm build`），且跳过了 Tauri v2 针对 Windows 平台的运行时资源清单与 Webview2 宿主资源协议绑定。
@@ -32,8 +34,8 @@
 
 ## 3. 产物交付
 
-| 产物名称 | 文件路径 | 文件大小 | 校验与状态 |
-| :--- | :--- | :--- | :--- |
-| **Windows x64 Release** | `release-packages/Nons-Windows-x64-Release.exe` | 48,257,024 字节 (~48.25MB) | 已实机测试验证，窗口与功能完全正常 |
-| **Android ARM64 Release** | `release-packages/Nons-Android-arm64.apk` | 324,690,891 字节 (~309MB) | 完整集成 B 站适配器、云同步与移动端搜索 |
-| **Bilibili Adapter** | `release-packages/bilibili-adapter.zip` | 146,095 字节 (~142KB) | WIT 1.1.0 契约对齐版 |
+| 产物名称                  | 文件路径                                        | 文件大小                   | 校验与状态                              |
+| :------------------------ | :---------------------------------------------- | :------------------------- | :-------------------------------------- |
+| **Windows x64 Release**   | `release-packages/Nons-Windows-x64-Release.exe` | 48,257,024 字节 (~48.25MB) | 已实机测试验证，窗口与功能完全正常      |
+| **Android ARM64 Release** | `release-packages/Nons-Android-arm64.apk`       | 324,690,891 字节 (~309MB)  | 完整集成 B 站适配器、云同步与移动端搜索 |
+| **Bilibili Adapter**      | `release-packages/bilibili-adapter.zip`         | 146,095 字节 (~142KB)      | WIT 1.1.0 契约对齐版                    |

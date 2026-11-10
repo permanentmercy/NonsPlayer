@@ -52,6 +52,13 @@ test('unresolved startup source renders the actual library shell instead of the 
     },
     './use-primary-music-page': { usePrimaryMusicPage: () => true },
     './use-android-back': { useAndroidBack() {} },
+    '@/features/mobile/tab-pager': { TabPager: 'TabPager' },
+    '@/features/mobile/tab-root-slot': { TabRootSlot: 'TabRootSlot' },
+    '@/features/mobile/mobile-tabs': {
+      mobileTabOrder: [{ id: 'library', label: '音乐库', view: 'library' }],
+      swipeTargets: (tabs) => tabs.filter((tab) => tab.supported).map((tab) => tab.id),
+      useMobileTabs: () => ({ tabs: [], active: 'library' })
+    },
     '@/features/settings/shell/settings-sections': { settingsSections: [] },
     '@/features/music/use-music-sources': {
       useMusicSources: () => ({ statuses: [], loading: true, revision: 0, error: '' })

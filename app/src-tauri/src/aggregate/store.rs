@@ -187,7 +187,13 @@ pub(crate) fn playlists(store: &Store) -> AppResult<Vec<Playlist>> {
         .map_err(|e| e.to_string())?;
     rows.into_iter()
         .map(|(id, name, playlist_type, updated_at)| {
-            summary(&db, id, name, PlaylistType::from_db(&playlist_type)?, updated_at)
+            summary(
+                &db,
+                id,
+                name,
+                PlaylistType::from_db(&playlist_type)?,
+                updated_at,
+            )
         })
         .collect()
 }
@@ -197,10 +203,22 @@ pub(crate) fn playlist(store: &Store, id: &str) -> AppResult<Playlist> {
         .query_row(
             "SELECT name,playlist_type,COALESCE(updated_at, 0) FROM local_playlists WHERE id=?1",
             [id],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)),
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            },
         )
         .map_err(|e| e.to_string())?;
-    summary(&db, id.into(), name, PlaylistType::from_db(&playlist_type)?, updated_at)
+    summary(
+        &db,
+        id.into(),
+        name,
+        PlaylistType::from_db(&playlist_type)?,
+        updated_at,
+    )
 }
 pub(crate) fn tracks(store: &Store, id: &str, offset: u32, excluded: bool) -> AppResult<ReadPage> {
     let db = store.0.lock().map_err(|_| "曲库锁不可用")?;
@@ -388,7 +406,11 @@ pub(crate) fn write(store: &Store, request: &Write) -> AppResult<String> {
                     .is_some_and(|link| link.reference.source.as_str() == track.source_id());
                 tx.execute("INSERT INTO local_playlist_tracks(playlist_id,key,position,manual,remote,excluded,value) VALUES(?1,?2,?6,?4,?5,0,?3) ON CONFLICT(playlist_id,key) DO UPDATE SET manual=?4,remote=MAX(remote,?5),excluded=0,value=excluded.value",params![id,key,value,!remote,remote,first + index as i64]).map_err(|e|e.to_string())?;
             }
-            tx.execute("UPDATE local_playlists SET updated_at=?1 WHERE id=?2", params![now_seconds(), id]).map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE local_playlists SET updated_at=?1 WHERE id=?2",
+                params![now_seconds(), id],
+            )
+            .map_err(|e| e.to_string())?;
         }
         Write::Remove { keys, .. } => {
             for key in keys {
@@ -402,7 +424,11 @@ pub(crate) fn write(store: &Store, request: &Write) -> AppResult<String> {
                 )
                 .map_err(|e| e.to_string())?;
             }
-            tx.execute("UPDATE local_playlists SET updated_at=?1 WHERE id=?2", params![now_seconds(), id]).map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE local_playlists SET updated_at=?1 WHERE id=?2",
+                params![now_seconds(), id],
+            )
+            .map_err(|e| e.to_string())?;
         }
         Write::Rename { name, .. } => {
             if linked(&tx, &id)?.is_some() {
@@ -461,7 +487,11 @@ pub(crate) fn write(store: &Store, request: &Write) -> AppResult<String> {
                 )
                 .map_err(|e| e.to_string())?;
             }
-            tx.execute("UPDATE local_playlists SET updated_at=?1 WHERE id=?2", params![now_seconds(), id]).map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE local_playlists SET updated_at=?1 WHERE id=?2",
+                params![now_seconds(), id],
+            )
+            .map_err(|e| e.to_string())?;
         }
     }
     capacity(&tx, &id)?;
@@ -536,7 +566,6 @@ pub(crate) fn apply_checked(
     Ok(id)
 }
 
-
 pub(crate) fn all_playlist_tracks(store: &Store, id: &str) -> AppResult<Vec<Track>> {
     let db = store.0.lock().map_err(|_| "曲库锁不可用")?;
     let mut statement = db
@@ -592,7 +621,9 @@ pub(crate) fn apply_cloud_playlist(
         let mut stmt = tx
             .prepare("SELECT COALESCE(t.value, p.value) FROM local_playlist_tracks p LEFT JOIN tracks t ON t.key=p.key WHERE p.playlist_id=?1 AND p.excluded=0 ORDER BY p.position")
             .map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([&playlist_id], |r| r.get::<_, Option<String>>(0)).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([&playlist_id], |r| r.get::<_, Option<String>>(0))
+            .map_err(|e| e.to_string())?;
         let mut list = Vec::new();
         for r in rows {
             if let Some(val) = r.map_err(|e| e.to_string())? {

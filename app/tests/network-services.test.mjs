@@ -91,6 +91,11 @@ async function fixture({ initial = status(), failFirst = false } = {}) {
           children
         )
     },
+    './cloud-sync-card': {
+      CloudSyncCard: () => React.createElement('section', { 'data-title': '云同步' })
+    },
+    '@/lib/platform': { isAndroid: () => false },
+    '@/lib/diagnostics': { reportCaughtError: () => {} },
     '@/lib/player': {
       errorText: (error) => error.message,
       nativeCall: async (command, args) => {

@@ -62,3 +62,7 @@ Nons.exe
 
 
 release-packages/
+
+# Local scratch files
+*.local-main-block.txt
+.dsh-acl-reports/

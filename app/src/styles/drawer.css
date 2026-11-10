@@ -1,0 +1,67 @@
+/* YouTube-style background indent: when the drawer is active, the main content
+   behind it scales down, translates right, and gains rounded corners.
+   Transitions match .settings-sheet (260ms cubic-bezier(0.22, 1, 0.36, 1))
+   and strictly animate transform on the GPU compositor to prevent CPU rasterization jank. */
+
+:root[data-platform='android'] .app-shell {
+  transform-origin: right center;
+  transform: translateZ(0);
+  will-change: transform;
+  contain: layout paint;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-platform='android'][data-drawer-active='true'] .app-shell {
+  transform: translateX(calc(24px * var(--nons-drawer-progress, 0)))
+    scale(calc(1 - 0.06 * var(--nons-drawer-progress, 0))) translateZ(0);
+  transform-origin: right center;
+  border-radius: 16px;
+  will-change: transform;
+  pointer-events: none !important;
+  user-select: none !important;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* While a finger is dragging, disable CSS transitions completely for 1:1 hardware tracking */
+:root[data-platform='android'][data-drawer-dragging='true'] .app-shell,
+:root[data-platform='android'][data-drawer-dragging='true'] .settings-sheet,
+:root[data-platform='android'][data-drawer-dragging='true'] .settings-sheet-backdrop {
+  transition: none !important;
+}
+
+/* Pre-mounted drawer support: when keepMounted is active, reveal drawer and backdrop
+   immediately as soon as the drawer becomes active (progress > 0) */
+:root[data-platform='android'][data-drawer-active='true'] .settings-sheet[hidden] {
+  display: flex !important;
+}
+:root[data-platform='android'][data-drawer-active='true'] .settings-sheet-backdrop[hidden] {
+  display: block !important;
+}
+
+/* When drawer is closed or not active, ensure backdrop and sheet never intercept touch events
+   so rapid swipes and consecutive gestures are never swallowed. */
+:root[data-platform='android'] .settings-sheet {
+  contain: layout paint;
+  will-change: transform;
+}
+:root[data-platform='android'] .settings-sheet-backdrop {
+  pointer-events: none;
+}
+:root[data-platform='android'][data-drawer-active='true'] .settings-sheet-backdrop {
+  pointer-events: auto;
+}
+:root[data-platform='android']:not([data-drawer-active='true']) .settings-sheet-backdrop,
+.settings-sheet-backdrop[data-state='closed'] {
+  pointer-events: none !important;
+}
+:root[data-platform='android']:not([data-drawer-active='true']) .settings-sheet,
+.settings-sheet[data-state='closed'] {
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-platform='android'] .app-shell,
+  :root[data-platform='android'][data-drawer-active='true'] .app-shell {
+    transition-duration: 120ms;
+  }
+}

@@ -2,7 +2,7 @@ import {
   useAggregateReplacement,
   aggregateCollection
 } from '@/features/aggregate/aggregate-library'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type MusicView =
   | 'accounts'
@@ -51,7 +51,8 @@ const NavigationContext = createContext<{
   canBack: boolean
   canForward: boolean
   navigate: (view: MusicView, query?: string, collection?: MusicCollection) => void
-  back: () => void
+  /** Returns false when the history is already at its first entry. */
+  back: () => boolean
   forward: () => void
 } | null>(null)
 
@@ -144,7 +145,12 @@ export function MusicNavigationStateProvider({
         canBack: history.index > 0,
         canForward: history.index < history.entries.length - 1,
         navigate,
-        back: () => move(-1),
+        // A root-page press is reported so the Android back handler can ask to exit.
+        back: () => {
+          if (history.index <= 0) return false
+          move(-1)
+          return true
+        },
         forward: () => move(1)
       }}
     >
@@ -157,4 +163,48 @@ export function useMusicNavigation() {
   const value = useContext(NavigationContext)
   if (!value) throw new Error('MusicNavigationProvider is required')
   return value
+}
+
+/**
+ * Keeps a mounted tab page from reading the *global* page while a scroll-snap pager
+ * has several tab roots alive at once. Navigation still goes through the real global
+ * history (so opening a collection pushes a detail page and the pager steps aside),
+ * but `page` is frozen to the tab's own root view.
+ *
+ * Without this, all three pager slots would observe the same `page.view` and e.g.
+ * `MobileMusicLibrary` would think it is showing a collection in every slot.
+ *
+ * The query carries tab-local state — the discover sub-tab ("daily" / "square") and
+ * the local library's search keyword. A pager therefore passes the query it
+ * remembers for that tab in `query`; without it every tab would share one global
+ * query and switching tabs would reset the discover sub-tab.
+ */
+export function ScopedMusicPage({
+  view,
+  query,
+  children
+}: {
+  view: MusicView
+  /** The query this tab should show. Falls back to the global one while it belongs here. */
+  query?: string
+  children: ReactNode
+}) {
+  const value = useMusicNavigation()
+  const scoped = useContext(NavigationContext)!
+  const effectiveQuery = query ?? (scoped.page.view === view ? scoped.page.query : '')
+  const page = useMemo(
+    () => ({
+      ...scoped.page,
+      view,
+      query: effectiveQuery,
+      collection: undefined
+    }),
+    // The scoped page must ignore the global collection but still re-create when
+    // the history entry identity changes (e.g. after a back).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scoped.page.entryKey, scoped.page.view, effectiveQuery, view]
+  )
+  return (
+    <NavigationContext.Provider value={{ ...value, page }}>{children}</NavigationContext.Provider>
+  )
 }

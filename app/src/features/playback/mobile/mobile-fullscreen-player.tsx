@@ -1,10 +1,11 @@
 import './mobile-fullscreen-player.css'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { ActionButton } from '@/components/music/action-button'
 import { Cover } from '@/components/music/cover'
 import { TrackArtists } from '@/components/music/music-links'
 import { useMobileLyricsPage } from '@/features/lyrics/use-mobile-lyrics-page'
+import { useMobilePlayerGestures } from './use-mobile-player-gestures'
 import type { Track } from '@/lib/player'
 import { CurrentTrackLike } from '../now-playing/current-track-like'
 import { QualitySelect } from '../now-playing/music-options'
@@ -35,6 +36,20 @@ export function MobileFullscreenPlayer({
 }) {
   const { lyricsPage, showLyricsPage, showOverview } = useMobileLyricsPage(present)
   const [lyricsVisited, setLyricsVisited] = useState(false)
+  const player = useRef<HTMLDivElement | null>(null)
+  // Swipe down anywhere on the artwork dismisses the player; swiping sideways flips
+  // between the cover and the lyrics, matching the two-page layout.
+  useMobilePlayerGestures({
+    player,
+    present,
+    lyricsPage,
+    onClose,
+    showLyricsPage: () => {
+      setLyricsVisited(true)
+      showLyricsPage()
+    },
+    showOverview
+  })
   const trackActions = (
     <>
       <CurrentTrackLike track={track} onError={onError} />
@@ -42,7 +57,11 @@ export function MobileFullscreenPlayer({
     </>
   )
   return (
-    <div className="mobile-fullscreen-player" data-mobile-view={lyricsPage ? 'lyrics' : 'overview'}>
+    <div
+      ref={player}
+      className="mobile-fullscreen-player"
+      data-mobile-view={lyricsPage ? 'lyrics' : 'overview'}
+    >
       {background}
       <div className="mobile-fullscreen-header-slot">
         {lyricsPage ? (
@@ -96,9 +115,9 @@ export function MobileFullscreenPlayer({
               role="button"
               tabIndex={lyricsPage ? 0 : -1}
               aria-label="返回封面与播放控制"
-              onClickCapture={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
+              onClick={(event) => {
+                // Lyrics lines own their own taps (they seek); only the empty area goes back.
+                if ((event.target as Element | null)?.closest?.('.lyric-renderer')) return
                 showOverview()
               }}
               onKeyDown={(event) => {

@@ -18,8 +18,11 @@ function harness() {
         (next) => {
           visited = next
         }
-      ]
+      ],
+      useRef: (value) => ({ current: value }),
+      useEffect() {}
     },
+    './use-mobile-player-gestures': { useMobilePlayerGestures() {} },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tauri-apps/api/core': { isTauri: () => true },
     'lucide-react': {},
@@ -108,26 +111,23 @@ test('cover and lyrics switch through the upper area while controls remain and t
   assert.equal(app.rendered, 1)
   assert.ok(find(tree, (node) => node.type === 'transport'))
   assert.equal(find(tree, (node) => node.type === 'timeline').props.timeRowContent.type, 'quality')
-  let prevented = false,
-    stopped = false
-  find(tree, (node) => node.props?.['aria-label'] === '返回封面与播放控制').props.onClickCapture({
-    preventDefault() {
-      prevented = true
-    },
-    stopPropagation() {
-      stopped = true
-    }
+  // Only empty areas go back now; a click that lands on the lyric renderer must not be
+  // swallowed, because tapping a lyric line seeks instead.
+  const lyricsLayer = find(tree, (node) => node.props?.['aria-label'] === '返回封面与播放控制')
+  lyricsLayer.props.onClick({ target: { closest: () => ({}) } })
+  // A lyric tap leaves the page unchanged: render again and the view is still lyrics.
+  assert.equal(app.render().props['data-mobile-view'], 'lyrics', 'a lyric tap stays on the page')
+  find(tree, (node) => node.props?.['aria-label'] === '返回封面与播放控制').props.onClick({
+    target: { closest: () => null }
   })
-  assert.ok(prevented && stopped)
   const overview = app.render()
-  assert.equal(overview.props['data-mobile-view'], 'overview')
   assert.equal(
     find(overview, (node) => node.props?.['aria-label'] === '返回封面与播放控制').props[
       'data-active'
     ],
     false
   )
-  assert.equal(app.rendered, 2)
+  assert.equal(app.rendered, 3)
 })
 
 test('cover retains the shared favorite and menu without dedicated info or queue buttons', () => {

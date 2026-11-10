@@ -97,7 +97,8 @@ export function CloudSyncCard() {
           路由器自建云端同步 (Cloud Sync)
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          将本地歌单（包括 B 站独占二创歌曲、网易云等全平台曲目）同步到路由器，实现 PC 与手机多端无损互通。
+          将本地歌单（包括 B 站独占二创歌曲、网易云等全平台曲目）同步到路由器，实现 PC
+          与手机多端无损互通。
         </p>
       </div>
 

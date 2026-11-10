@@ -177,7 +177,8 @@ test('busy cards hide unavailable actions while share copying remains available'
 })
 
 test('song favorite action precedes the divider and unavailable remove actions are hidden', () => {
-  const jsx = (type, props) => ({ type, props })
+  // Execute function components so the shared item list inside SongContextMenu is expanded.
+  const jsx = (type, props) => (typeof type === 'function' ? type(props) : { type, props })
   const menu = Object.fromEntries(
     [
       'Root',

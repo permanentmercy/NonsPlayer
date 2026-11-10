@@ -124,10 +124,23 @@ function harness(initialMode = 'collapsible', storage) {
     './use-primary-music-page': { usePrimaryMusicPage: () => true },
     './mobile-page-header': { MobilePageHeader: 'MobilePageHeader' },
     './mobile-navigation': { MobileNavigation: 'MobileNavigation' },
+    '@/features/mobile/tab-pager': { TabPager: 'TabPager' },
+    '@/features/mobile/tab-root-slot': { TabRootSlot: 'TabRootSlot' },
+    '@/features/mobile/mobile-tabs': {
+      mobileTabOrder: [{ id: 'library', label: '音乐库', view: 'library' }],
+      swipeTargets: (tabs) => tabs.filter((tab) => tab.supported).map((tab) => tab.id),
+      useMobileTabs: () => ({ tabs: [], active: 'library' })
+    },
     '@/components/music/track-search-context': {
       TrackSearchContext: { Provider: 'TrackSearchContext' }
     },
     '@/features/settings/shell/settings-sections': { settingsSections: [] },
+    '@/features/settings/shell/settings-sheet-state': {
+      requestSettingsSheet() {},
+      isOpenedFromDrawer: () => false,
+      clearOpenedFromDrawer() {},
+      hasPendingSettingsSheetRequest: () => false
+    },
     '@/lib/platform': { isAndroid: () => false },
     '@/components/music/loading': {
       MusicPageSkeleton: 'MusicPageSkeleton',

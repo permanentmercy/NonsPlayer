@@ -34,7 +34,7 @@ import { Cover } from '@/components/music/cover'
 import { PlayingIndicator } from '@/components/music/playing-indicator'
 import { useAccount } from '@/features/account/account'
 import { useTrackColumnSizing } from './track-column-sizing'
-import { SongContextMenu, useSongActions } from '@/components/music/song-actions'
+import { SongContextMenu, SongMenuButton, useSongActions } from '@/components/music/song-actions'
 import { TrackIdentity, TrackSourceLabel } from '@/components/music/track-identity'
 import type { ReactNode } from 'react'
 import { useInterfaceDensity } from '@/features/settings/appearance/use-interface-density'
@@ -238,6 +238,15 @@ export const TrackList = memo(function TrackList({
     )
   }
   const [cardMode] = useInterfaceDensity()
+  // A long press opens the song menu but the browser still delivers a click on release.
+  // Suppress clicks inside a short window instead of a boolean flag, so the next genuine
+  // tap after the menu closes is never swallowed.
+  const suppressClickUntil = useRef(0)
+  const suppressRowClick = () => {
+    // Date.now keeps this working in the plain-JS test sandbox, which has no performance.
+    suppressClickUntil.current = Date.now() + 400
+  }
+  const rowClickSuppressed = () => Date.now() < suppressClickUntil.current
   const { getAccount, likesError, reloadLikes } = useAccount()
   useEffect(() => {
     if (likesError) errorNotices.push(likesError, [{ label: '重试收藏状态', run: reloadLikes }])
@@ -340,7 +349,8 @@ export const TrackList = memo(function TrackList({
         size: 112,
         minSize: 64
       })),
-      ...(onAppend ? [{ id: 'append', label: '加入队列', size: 48, minSize: 40 }] : [])
+      ...(onAppend ? [{ id: 'append', label: '加入队列', size: 48, minSize: 40 }] : []),
+      ...(mobile ? [{ id: 'menu', label: '操作', size: 48, minSize: 48 }] : [])
     ],
     [mobile, selection, showLikes, showDuration, extraColumns, onAppend]
   )
@@ -350,7 +360,8 @@ export const TrackList = memo(function TrackList({
     Number(showDuration) +
     extraColumns.length +
     Number(showLikes) +
-    Number(!!onAppend)
+    Number(!!onAppend) +
+    Number(mobile)
   const rows = virtualizer.getVirtualItems()
   const top = rows.length ? Math.max(0, rows[0].start - scrollMargin) : 0
   const bottom = rows.length
@@ -537,6 +548,11 @@ export const TrackList = memo(function TrackList({
                     <span className="sr-only">加入队列</span>
                   </th>
                 )}
+                {mobile && (
+                  <th scope="col">
+                    <span className="sr-only">操作</span>
+                  </th>
+                )}
               </tr>
             </thead>
           )}
@@ -624,6 +640,9 @@ export const TrackList = memo(function TrackList({
                   <SongContextMenu
                     key={rowKey}
                     track={track}
+                    onOpenChange={(open) => {
+                      if (open) suppressRowClick()
+                    }}
                     onPlay={() => onPlay(playIndex, visibleTracks)}
                     busy={busy}
                     onRemove={
@@ -656,8 +675,11 @@ export const TrackList = memo(function TrackList({
                             )
                           )
                             return
+                          if (rowClickSuppressed()) return
                           setSelectedKey(rowKey)
-                          if (mobile) doubleClickPlay(playIndex)
+                          // On a finger a tap means "play this row from this list"; the
+                          // double-click queue semantics stay desktop-only.
+                          if (mobile) onPlay(playIndex, visibleTracks)
                         }}
                         onKeyDown={(event) => {
                           if (event.target !== event.currentTarget) return
@@ -675,16 +697,18 @@ export const TrackList = memo(function TrackList({
                     {(!mobile || selection) && (
                       <td className="text-center tabular-nums text-muted-foreground">
                         {selection ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`选择 ${track.title}`}
-                            disabled={busy}
-                            checked={selection.keys.has(track.key)}
-                            onClick={(event) => event.stopPropagation()}
-                            onChange={(event) =>
-                              selection.onToggle(track.key, event.target.checked)
-                            }
-                          />
+                          <label className="track-select-hit">
+                            <input
+                              type="checkbox"
+                              aria-label={`选择 ${track.title}`}
+                              disabled={busy}
+                              checked={selection.keys.has(track.key)}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={(event) =>
+                                selection.onToggle(track.key, event.target.checked)
+                              }
+                            />
+                          </label>
                         ) : current ? (
                           <PlayingIndicator />
                         ) : (
@@ -808,6 +832,21 @@ export const TrackList = memo(function TrackList({
                         >
                           <ListPlus aria-hidden="true" />
                         </ActionButton>
+                      </td>
+                    )}
+                    {mobile && (
+                      <td className="track-menu-cell">
+                        <SongMenuButton
+                          track={track}
+                          busy={busy}
+                          onPlay={() => onPlay(playIndex, visibleTracks)}
+                          onRemove={
+                            onRemove && canRemove?.(track) !== false
+                              ? () => onRemove(track, index)
+                              : undefined
+                          }
+                          removeLabel={removeLabel}
+                        />
                       </td>
                     )}
                   </SongContextMenu>

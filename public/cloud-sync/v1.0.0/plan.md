@@ -1,6 +1,7 @@
 # 自建云端歌单同步服务与多端接入计划 (v1.0.0)
 
 ## 1. 需求与目标
+
 - **用户环境配置**：
   - 域名：`sync.example.com`
   - 目标端口：`127.0.0.1:17777`（路由器已完成反向代理/内网绑定）
@@ -10,6 +11,7 @@
   3. 提供多端接入方案与 API 使用指南，使 PC 与手机端的聚合歌单能够直接通过路由器完成无缝多端同步。
 
 ## 2. 执行计划步骤
+
 - [x] **步骤一：路由器同步服务端实现 (`sync-server/`)**
   - 设计 REST API 规范（`GET /health`、`GET /api/v1/playlists`、`GET /api/v1/playlists/:id`、`POST /api/v1/playlists`、`POST /api/v1/sync`、`DELETE /api/v1/playlists/:id`）。
   - 实现零依赖 Python 3 服务端（`sync-server/server.py`，内置 SQLite 存储，单文件免安装，内存占用 < 15MB，适配 OpenWrt）。
@@ -22,4 +24,5 @@
   - 在 `result.md` 中完整记录服务端使用与部署指南、接口协议格式及路由器上线命令。
 
 ## 3. 当前状态
+
 - **已全部完成 (Done)**。详细产物与使用说明参见同目录下 [result.md](result.md)。

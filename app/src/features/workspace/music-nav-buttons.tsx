@@ -10,10 +10,11 @@ const desktopPages = [
   ['local', '本地']
 ] as const
 
+// Search has no bottom-bar entry on mobile: the top-right button in the Android
+// titlebar owns it. Desktop keeps the old shared navigation.
 const mobilePages = [
   ['library', '音乐库'],
   ['discover', '发现'],
-  ['search', '搜索'],
   ['local', '本地']
 ] as const
 
@@ -37,9 +38,7 @@ export function MusicNavButtons({ mobile = false }: { mobile?: boolean } = {}) {
   const pages = mobile ? mobilePages : desktopPages
   return pages.map(([view, label]) => {
     const supported =
-      view === 'local' ||
-      view === 'search' ||
-      supportsMusicPage(current?.descriptor, view as 'library' | 'discover')
+      view === 'local' || supportsMusicPage(current?.descriptor, view as 'library' | 'discover')
     const selected = isSelected(view, page.view, mobile)
     return (
       <Button

@@ -160,7 +160,8 @@ pub(crate) async fn execute_sync(
     });
 
     if !config.token.is_empty() {
-        request_builder = request_builder.header("Authorization", format!("Bearer {}", config.token));
+        request_builder =
+            request_builder.header("Authorization", format!("Bearer {}", config.token));
     }
 
     let resp = request_builder

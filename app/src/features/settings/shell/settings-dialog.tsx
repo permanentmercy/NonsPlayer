@@ -34,8 +34,19 @@ import {
   SheetClose
 } from '@/components/ui/sheet'
 import { SettingsHome } from './settings-home'
+import {
+  getLastHandledSettingsSheetRequest,
+  recordHandledSettingsSheetRequest
+} from './settings-sheet-state'
 import { SettingsSearch } from './settings-search'
 import { SettingsSearchDestination, type SettingsSearchTarget } from './settings-search-destination'
+import {
+  useSettingsSheetRequest,
+  useSettingsSheetDismiss,
+  markOpenedFromDrawer
+} from './settings-sheet-state'
+import { setDrawerProgress, isDrawerDragging, resetDrawer } from './settings-drawer'
+import { useSettingsSheetSwipe } from './use-settings-sheet-swipe'
 
 export function SettingsDialog({
   onOpenPage,
@@ -48,7 +59,15 @@ export function SettingsDialog({
 } = {}) {
   const openPage = useRef(onOpenPage)
   openPage.current = onOpenPage
-  const [open, setOpen] = useState(false)
+  const sheetRequest = useSettingsSheetRequest()
+  const initialOpen =
+    Boolean(onOpenPage) &&
+    sheetRequest > 0 &&
+    sheetRequest > (getLastHandledSettingsSheetRequest?.() ?? sheetRequest)
+  const [open, setOpen] = useState(initialOpen)
+  if (initialOpen) {
+    recordHandledSettingsSheetRequest?.(sheetRequest)
+  }
   const [pluginId, setPluginId] = useState<string>()
   const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget>()
   const searchRequest = useRef(0)
@@ -114,6 +133,51 @@ export function SettingsDialog({
   >('general')
   const [theme, setTheme] = useTheme()
   const reducedMotion = useReducedMotion()
+  // A workspace swipe on the first tab opens this sheet; the state lives outside so the
+  // gesture does not have to thread a callback through the header. The request is a
+  // monotonic counter, so closing the sheet (by swipe, X, or back) never leaves the
+  // store stuck open and every new right-swipe is a fresh request.
+  const handledRequest = useRef(
+    initialOpen ? sheetRequest : (getLastHandledSettingsSheetRequest?.() ?? sheetRequest)
+  )
+  useEffect(() => {
+    // Only a NEW request from the swipe may open the sheet. `onOpenPage` is an inline
+    // arrow and changes identity on every render, so leaving it in the dependency list
+    // (or just checking `sheetRequest !== 0`) re-opens the sheet on any unrelated
+    // re-render — including the navigate triggered by a tab swipe.
+    if (!openPage.current) return
+    if (sheetRequest === handledRequest.current) return
+    handledRequest.current = sheetRequest
+    recordHandledSettingsSheetRequest?.(sheetRequest)
+    setOpen(true)
+  }, [sheetRequest])
+  const attachSheetSwipe = useSettingsSheetSwipe(() => setOpen(false), Boolean(onOpenPage) && open)
+  const sheetDismiss = typeof useSettingsSheetDismiss === 'function' ? useSettingsSheetDismiss() : 0
+  const handledDismiss = useRef(sheetDismiss)
+  useEffect(() => {
+    if (!openPage.current) return
+    if (sheetDismiss === handledDismiss.current) return
+    handledDismiss.current = sheetDismiss
+    setOpen(false)
+  }, [sheetDismiss])
+  useEffect(() => {
+    if (!onOpenPage) return
+    if (open) {
+      if (!isDrawerDragging?.()) {
+        setDrawerProgress?.(1)
+      }
+    } else {
+      if (!isDrawerDragging?.()) {
+        setDrawerProgress?.(0)
+      }
+    }
+  }, [open, onOpenPage])
+  useEffect(() => {
+    if (!onOpenPage) return
+    return () => {
+      resetDrawer?.()
+    }
+  }, [onOpenPage])
   useEffect(() => {
     if (!open || !onOpenPage) return
     const close = (event: Event) => {
@@ -126,7 +190,15 @@ export function SettingsDialog({
 
   if (onOpenPage)
     return (
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next && !isDrawerDragging()) {
+            setDrawerProgress(0)
+          }
+        }}
+      >
         {trigger ? (
           <SheetTrigger render={trigger} />
         ) : (
@@ -137,13 +209,15 @@ export function SettingsDialog({
                 size="icon-lg"
                 aria-label="打开菜单"
                 className="titlebar-settings"
+                tabIndex={-1}
+                onClick={(event) => event.currentTarget.blur()}
               />
             }
           >
             <Menu aria-hidden="true" />
           </SheetTrigger>
         )}
-        <SheetContent>
+        <SheetContent ref={attachSheetSwipe}>
           <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-4 pt-6">
             <div>
               <SheetTitle className="text-xl font-bold">设置</SheetTitle>
@@ -157,6 +231,7 @@ export function SettingsDialog({
           </div>
           <SettingsHome
             onSelect={(view, query) => {
+              markOpenedFromDrawer()
               setOpen(false)
               if (view === 'accounts') onOpenAccounts?.()
               else onOpenPage(query)

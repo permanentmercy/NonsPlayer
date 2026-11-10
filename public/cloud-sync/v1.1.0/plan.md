@@ -1,6 +1,7 @@
 # 客户端云端双向同步与多端自动同步集成计划 (v1.1.0)
 
 ## 1. 需求与目标
+
 - **背景**：已在路由器成功部署并持续运行自建歌单同步服务（域名：`https://sync.example.com`）。
 - **用户核心诉求**：“现在我的 PC 和移动端怎么自动同步”
 - **核心目标**：
@@ -10,6 +11,7 @@
   4. 重新编译生成全平台（重点为 Android ARM64 APK）产物，确保两端开箱即用。
 
 ## 2. 执行计划步骤
+
 - [x] **步骤一：Rust 核心云同步模块实现与命令注册**
   - 在 `app/src-tauri/src/aggregate/` 下新增 `cloud.rs`，实现 `cloud_sync`、`cloud_sync_config`、`set_cloud_sync_config`。
   - 在 `store.rs` 补充 `all_playlist_tracks` 与 `apply_cloud_playlist`，实现双向歌单合并与原子写入，并发送 `aggregate-playlist-updated` / `local-library-updated` 事件。
@@ -24,4 +26,5 @@
   - 编写详细操作手册与机制说明，向用户清晰解释 PC 和手机端的自动化同步流程与手动同步方法。
 
 ## 3. 当前状态
+
 - **已全部完成 (Done)**。详细执行产物与操作说明参见同目录下 [result.md](result.md)。

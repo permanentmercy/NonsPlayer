@@ -156,6 +156,10 @@ async function harness(run, android = false, rangeStart = 0, rangeSize = Infinit
       SongContextMenu: ({ render, children, ...props }) => {
         menus.push(props)
         return React.cloneElement(render, {}, children)
+      },
+      SongMenuButton: (props) => {
+        menus.push(props)
+        return null
       }
     },
     '@/features/account/account': {
@@ -431,10 +435,11 @@ test('mobile detail filtering removes extra columns and plays the filtered queue
     assert.equal(document.querySelectorAll('.track-column-resizer').length, 0)
     assert.deepEqual(
       [...document.querySelectorAll('thead th')].map((cell) => cell.textContent.includes('标题')),
-      [true, false]
+      [true, false, false]
     )
     assert.equal(document.querySelectorAll('.track-row').length, 1)
-    assert.equal(document.querySelector('.track-row').children.length, 2)
+    // Title + source + the always-visible touch menu button.
+    assert.equal(document.querySelector('.track-row').children.length, 3)
     assert.equal(document.querySelector('.track-list').style.minWidth, '')
     await act(async () => document.querySelector('.track-cover').click())
     assert.deepEqual(

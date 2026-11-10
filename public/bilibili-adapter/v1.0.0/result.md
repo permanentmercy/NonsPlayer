@@ -4,14 +4,14 @@
 
 通过将官方 B 站适配器预编译产物作为内嵌原生资源（AOT）编译进 Android 原生动态库（`libnons_lib.so`），实现了在 Android 移动端免 SAF 文件授权、免应用商店动态安装的开箱即用能力。
 
-| 项目 | 说明 |
-| :--- | :--- |
-| **应用版本** | Nons v1.11.0 |
-| **目标平台** | Android ARM64 (`aarch64-linux-android`) |
-| **构建模式** | Debug (Universal ARM64) |
-| **主安装包文件** | `.local/android/Nons-1.11.0-android-arm64-debug.apk` |
-| **兼容分发包文件** | `.local/android/Nons-1.11.0-android-arm64-debug-compat.apk` |
-| **文件大小** | 166,110,642 字节 (~158.4 MB) |
+| 项目               | 说明                                                               |
+| :----------------- | :----------------------------------------------------------------- |
+| **应用版本**       | Nons v1.11.0                                                       |
+| **目标平台**       | Android ARM64 (`aarch64-linux-android`)                            |
+| **构建模式**       | Debug (Universal ARM64)                                            |
+| **主安装包文件**   | `.local/android/Nons-1.11.0-android-arm64-debug.apk`               |
+| **兼容分发包文件** | `.local/android/Nons-1.11.0-android-arm64-debug-compat.apk`        |
+| **文件大小**       | 166,110,642 字节 (~158.4 MB)                                       |
 | **SHA-256 校验和** | `4288db42158a06e5f0d34599b98a474e6a915992995b979f453131c7edf544ca` |
 
 ---

@@ -1,10 +1,12 @@
 # Bilibili 适配器 Android 随包发布子计划 (v1.0.0)
 
 ## 1. 需求与目标
+
 - **目标**：将官方维护的 B 站适配器组件（`adapter.component.wasm` + `manifest.json`）内置随包发布到 Android APK 中。
 - **业务效果**：在 Android 手机上安装 APK 后，开箱即支持 B 站歌曲搜索、各音质音频解析播放、扫码登录及 MV 关联播放，无需通过移动端商店或文件选择器动态导入。
 
 ## 2. 执行计划步骤
+
 - [x] **阶段一：资产获取与就绪**
   - 下载官方 B 站适配器预编译产物 `adapter-bilibili-1.0.0-cc6d7dfec4eb99e3.zip` 并校验 SHA-256（`cc6d7dfec4eb99e3dd949530df09b0a38bfe9710b76308634d3d43591ae87778`）。
   - 解压部署至 `app/src-tauri/bundled-adapters/bilibili/`。
@@ -28,4 +30,5 @@
   - 产物与哈希就绪于 `.local/android/` 目录。
 
 ## 3. 当前状态
+
 - **已全部完成 (Done)**。详细执行成果与产物说明参见同目录下 [result.md](result.md)。
