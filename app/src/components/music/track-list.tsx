@@ -2,6 +2,7 @@ import { reportCaughtError } from '@/lib/diagnostics'
 import { errorNotices } from '@/features/playback/recovery/error-notices'
 import { useListFind } from './list-find'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Checkbox } from '@/components/ui/checkbox'
 import { favoriteId, onlineReference } from '@/features/music/references'
 import { Input } from '@/components/ui/input'
 import { TrackAlbum } from '@/components/music/music-links'
@@ -105,6 +106,7 @@ interface Props {
     keys: ReadonlySet<string>
     onToggle: (key: string, checked: boolean) => void
     onToggleAll: (keys: string[], checked: boolean) => void
+    onVisibleChange?: (keys: string[]) => void
   }
   sortable?: boolean
   searchable?: boolean
@@ -149,7 +151,6 @@ export const TrackList = memo(function TrackList({
   const showDuration = !mobile && durationColumn
   const findElement = useRef<HTMLDivElement>(null)
   const [findTarget, setFindTarget] = useState<{ index: number; serial: number }>()
-  const [selectedKey, setSelectedKey] = useState<string>()
   const songActions = useSongActions()
   const doubleClickBusy = useRef(false)
   const [sort, setSort] = useState<SortKey>('default')
@@ -220,6 +221,9 @@ export const TrackList = memo(function TrackList({
     return result
   }, [tracks, searchQuery, searchable, externalQuery, sortable, sort, descending, getRowKey])
   const visibleTracks = useMemo(() => entries.map(({ track }) => track), [entries])
+  useEffect(() => {
+    selection?.onVisibleChange?.(visibleTracks.map((track) => track.key))
+  }, [selection, visibleTracks])
   const doubleClickPlay = (index: number) => {
     if (busy || !isTauri() || doubleClickBusy.current) return
     const track = visibleTracks[index]
@@ -300,7 +304,6 @@ export const TrackList = memo(function TrackList({
         busy,
         play: (index: number) => onPlay(index, visibleTracks),
         locate: (index: number) => {
-          setSelectedKey(entries[index]?.rowKey)
           setFindTarget({ index, serial: Date.now() })
         },
         remove: onRemove
@@ -319,10 +322,7 @@ export const TrackList = memo(function TrackList({
   }, [findTarget, scrollMargin, virtualizer])
   useEffect(() => {
     if (!findTarget) return
-    const timer = window.setTimeout(() => {
-      setSelectedKey(undefined)
-      setFindTarget(undefined)
-    }, 2500)
+    const timer = window.setTimeout(() => setFindTarget(undefined), 2500)
     const frame = requestAnimationFrame(() => {
       findElement.current
         ?.querySelector<HTMLElement>(`tr[data-index="${findTarget.index}"]`)
@@ -422,25 +422,23 @@ export const TrackList = memo(function TrackList({
                 {(!mobile || selection) && (
                   <th className="py-3 text-center" scope="col">
                     {selection ? (
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         aria-label="选择全部已加载歌曲"
                         title="选择全部已加载歌曲"
+                        className="mx-auto"
                         disabled={busy || !visibleTracks.length}
                         checked={
                           !!visibleTracks.length &&
                           visibleTracks.every((track) => selection.keys.has(track.key))
                         }
-                        ref={(element) => {
-                          if (element)
-                            element.indeterminate =
-                              visibleTracks.some((track) => selection.keys.has(track.key)) &&
-                              !visibleTracks.every((track) => selection.keys.has(track.key))
-                        }}
-                        onChange={(event) =>
+                        indeterminate={
+                          visibleTracks.some((track) => selection.keys.has(track.key)) &&
+                          !visibleTracks.every((track) => selection.keys.has(track.key))
+                        }
+                        onCheckedChange={(checked) =>
                           selection.onToggleAll(
                             visibleTracks.map((track) => track.key),
-                            event.target.checked
+                            checked
                           )
                         }
                       />
@@ -655,28 +653,24 @@ export const TrackList = memo(function TrackList({
                       <tr
                         ref={virtualizer.measureElement}
                         data-index={row.index}
-                        data-selected={selectedKey === rowKey}
-                        aria-selected={selectedKey === rowKey}
                         onDoubleClick={(event) => {
                           if (mobile) return
                           const control = (event.target as HTMLElement).closest(
-                            'button, a, input, select, textarea, [role="button"]'
+                            'button, a, input, select, textarea, [role="button"], [role="checkbox"]'
                           )
                           if (event.button !== 0 || (control && control !== event.currentTarget))
                             return
                           event.preventDefault()
-                          setSelectedKey(rowKey)
                           doubleClickPlay(playIndex)
                         }}
                         onClick={(event) => {
                           if (
                             (event.target as HTMLElement).closest(
-                              'button, a, input, [role="button"]'
+                              'button, a, input, [role="button"], [role="checkbox"]'
                             )
                           )
                             return
                           if (rowClickSuppressed()) return
-                          setSelectedKey(rowKey)
                           // On a finger a tap means "play this row from this list"; the
                           // double-click queue semantics stay desktop-only.
                           if (mobile) onPlay(playIndex, visibleTracks)
@@ -685,8 +679,8 @@ export const TrackList = memo(function TrackList({
                           if (event.target !== event.currentTarget) return
                           if (event.key === 'Enter') {
                             event.preventDefault()
-                            setSelectedKey(rowKey)
-                          } else if (event.key === 'Escape') setSelectedKey(undefined)
+                            doubleClickPlay(playIndex)
+                          }
                         }}
                         className="track-row group"
                         data-current={current}
@@ -697,18 +691,14 @@ export const TrackList = memo(function TrackList({
                     {(!mobile || selection) && (
                       <td className="text-center tabular-nums text-muted-foreground">
                         {selection ? (
-                          <label className="track-select-hit">
-                            <input
-                              type="checkbox"
-                              aria-label={`选择 ${track.title}`}
-                              disabled={busy}
-                              checked={selection.keys.has(track.key)}
-                              onClick={(event) => event.stopPropagation()}
-                              onChange={(event) =>
-                                selection.onToggle(track.key, event.target.checked)
-                              }
-                            />
-                          </label>
+                          <Checkbox
+                            aria-label={`选择 ${track.title}`}
+                            className="mx-auto"
+                            disabled={busy}
+                            checked={selection.keys.has(track.key)}
+                            onClick={(event) => event.stopPropagation()}
+                            onCheckedChange={(checked) => selection.onToggle(track.key, checked)}
+                          />
                         ) : current ? (
                           <PlayingIndicator />
                         ) : (

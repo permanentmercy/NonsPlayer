@@ -124,6 +124,20 @@ async function harness(run, android = false, rangeStart = 0, rangeSize = Infinit
       TrackSearchContext: trackSearchContext
     },
     '@/components/ui/input': { Input: (props) => React.createElement('input', props) },
+    '@/components/ui/checkbox': {
+      Checkbox: ({ checked, indeterminate, onCheckedChange, className, ...props }) =>
+        React.createElement('input', {
+          ...props,
+          type: 'checkbox',
+          className,
+          checked: !!checked,
+          onChange: onCheckedChange ? (event) => onCheckedChange(event.target.checked) : undefined,
+          readOnly: !onCheckedChange,
+          ref: (element) => {
+            if (element) element.indeterminate = !!indeterminate
+          }
+        })
+    },
     '@/components/music/music-links': { TrackAlbum: ({ track }) => track.album },
     './music-links': { TrackArtists: ({ track }) => track.artist },
     './cover': { Cover: () => null },
@@ -668,12 +682,14 @@ test('detail toolbar search filters the actual list without rendering a duplicat
   })
 })
 
-test('selection keeps titles inert, double-click plays the selected occurrence and survives insertion', async () => {
+test('clicking a title keeps rows unselected, double-click plays the occurrence and survives insertion', async () => {
   await harness(async ({ dom, doublePlays, tracks, render, plays }) => {
     const row = document.querySelectorAll('.track-row')[2]
+    assert.equal(row.hasAttribute('data-selected'), false)
+    assert.equal(row.getAttribute('aria-selected'), null)
     assert.equal(document.querySelector('.track-title-copy'), null)
     await act(async () => row.querySelector('.track-title').click())
-    assert.equal(row.dataset.selected, 'true')
+    assert.equal(row.hasAttribute('data-selected'), false)
     await act(async () => row.querySelector('.track-title').click())
     assert.equal(document.querySelector('.track-title-copy'), null)
     assert.equal(doublePlays.length, 0)
@@ -688,7 +704,7 @@ test('selection keeps titles inert, double-click plays the selected occurrence a
     assert.equal(plays.length, 0)
     await render({ tracks: [{ ...tracks[1], key: 'new' }, ...tracks] })
     assert.equal(document.querySelectorAll('.track-row')[3], row)
-    assert.equal(row.dataset.selected, 'true')
+    assert.equal(row.hasAttribute('data-selected'), false)
     await act(async () => row.querySelector('.track-cover').click())
     assert.equal(plays.length, 1)
     await act(async () =>

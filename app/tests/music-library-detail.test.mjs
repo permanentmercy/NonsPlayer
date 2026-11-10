@@ -1,5 +1,6 @@
 import { createRuntimeCache } from './helpers/runtime-cache.mjs'
 import { errorNoticeModule } from './helpers/error-notice.mjs'
+import { batchModule } from './helpers/track-batch.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from './helpers/diagnostic-vm.mjs'
@@ -16,7 +17,8 @@ test('likes refresh the loaded playlist in the background without unmounting its
     'utf8'
   )
   const modules = {
-    '@/lib/runtime-cache': createRuntimeCache()
+    '@/lib/runtime-cache': createRuntimeCache(),
+    '@/components/music/batch-toolbar': batchModule()
   }
   const placeholder = ({ children }) => React.createElement('div', {}, children)
   const parsed = ts.createSourceFile(
@@ -35,6 +37,7 @@ test('likes refresh the loaded playlist in the background without unmounting its
       )
   }
   modules['@/lib/runtime-cache'] = createRuntimeCache()
+  modules['@/components/music/batch-toolbar'] = batchModule()
   const profile = { userId: '1', reference: { source: 'netease', id: '1' } }
   const collection = {
     kind: 'playlist',
@@ -201,7 +204,8 @@ test('playlist detail siblings have distinct keys and search state resets when s
     'utf8'
   )
   const modules = {
-    '@/lib/runtime-cache': createRuntimeCache()
+    '@/lib/runtime-cache': createRuntimeCache(),
+    '@/components/music/batch-toolbar': batchModule()
   }
   const placeholder = ({ children }) => React.createElement('div', {}, children)
   const parsed = ts.createSourceFile(
@@ -219,6 +223,7 @@ test('playlist detail siblings have distinct keys and search state resets when s
         bindings.elements.map((item) => [item.name.text, placeholder])
       )
   }
+  modules['@/components/music/batch-toolbar'] = batchModule()
   let collection = { kind: 'playlist', id: 18282029444, name: 'First' }
   Object.assign(modules, {
     '@/features/aggregate/aggregate-library': {
@@ -320,7 +325,8 @@ test('library home limits the featured preview to twelve without changing the fa
     'utf8'
   )
   const modules = {
-    '@/lib/runtime-cache': createRuntimeCache()
+    '@/lib/runtime-cache': createRuntimeCache(),
+    '@/components/music/batch-toolbar': batchModule()
   }
   const placeholder = ({ children }) => React.createElement('div', {}, children)
   const parsed = ts.createSourceFile(
@@ -339,6 +345,7 @@ test('library home limits the featured preview to twelve without changing the fa
       )
   }
   modules['@/lib/runtime-cache'] = createRuntimeCache()
+  modules['@/components/music/batch-toolbar'] = batchModule()
   const profile = { userId: 'qq-user', nickname: 'QQ', reference: { source: 'qqmusic' } }
   const summary = {
     profile,

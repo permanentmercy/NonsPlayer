@@ -9,9 +9,11 @@ import { PlaylistPageShell } from '@/features/library/playlist/playlist-page-she
 import { PlatformPlaylistMenu } from '@/features/aggregate/platform-playlist-menu'
 import { playLibraryCollection } from '@/features/library/shared/library-api'
 import { TrackList } from '@/components/music/track-list'
+import { BatchDownloadButton, BatchToolbar, useTrackBatch } from '@/components/music/batch-toolbar'
 import { InfiniteLoad } from '@/components/music/infinite-load'
 import { errorText, nativeCall, usePlayer, type Track } from '@/lib/player'
 import type { MusicCollection } from '@/features/workspace/music-navigation'
+import { isWindows } from '@/lib/platform'
 import { musicCollection } from './entities'
 import { musicClient } from './client'
 
@@ -71,6 +73,7 @@ function StreamingPlaylistContent({ collection, onError, onNotice }: StreamingPl
   const [playing, setPlaying] = useState(false)
   const [description, setDescription] = useState<string>()
   const player = usePlayer('index', 'queue')
+  const selection = useTrackBatch(tracks)
   const active = useRef(false)
   const query = useRef({ cursor: null as string | null, more: true, busy: false })
   const load = useCallback(async () => {
@@ -152,9 +155,11 @@ function StreamingPlaylistContent({ collection, onError, onNotice }: StreamingPl
       query.current = { ...state }
     }
   }, [load, reference, onError])
+  const toggleBatch = () => (selection.active ? selection.exit() : selection.enter())
   return (
     <PlaylistPageShell
       hasMore={query.current.more}
+      searchable={!selection.active}
       header={
         <PlaylistCollectionHeader
           collection={detail}
@@ -165,6 +170,8 @@ function StreamingPlaylistContent({ collection, onError, onNotice }: StreamingPl
               collection={detail}
               account={profile?.reference}
               onError={onError}
+              batch={selection.active}
+              onBatch={isWindows() ? toggleBatch : undefined}
             />
           }
           total={total || detail.trackCount}
@@ -183,15 +190,31 @@ function StreamingPlaylistContent({ collection, onError, onNotice }: StreamingPl
         />
       }
     >
+      {selection.active && (
+        <BatchToolbar
+          tracks={selection.selectedTracks}
+          busy={busy}
+          onInvert={selection.invert}
+          onDone={selection.exit}
+        >
+          <BatchDownloadButton
+            tracks={selection.selectedTracks}
+            onComplete={selection.exit}
+            onError={onError}
+            onNotice={onNotice}
+          />
+        </BatchToolbar>
+      )}
       <TrackList
         tracks={tracks}
         hasMore={query.current.more}
         loading={busy && tracks.length === 0 && !cached}
         busy={busy}
         showLikes
-        searchable
+        searchable={!selection.active}
         sortable
         currentKey={player.index === null ? undefined : player.queue[player.index]?.key}
+        selection={selection.active ? selection.selection : undefined}
         onPlay={(index, items) => {
           const start = Math.max(0, index - 999)
           void nativeCall('play_queue', {
