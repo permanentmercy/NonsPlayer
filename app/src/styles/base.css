@@ -1,6 +1,19 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  html,
+  body,
+  #root {
+    overflow: hidden;
+    scrollbar-width: none;
   }
   body {
     @apply bg-background text-foreground;

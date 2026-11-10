@@ -6,12 +6,17 @@
   gap: 14px;
 }
 
+.welcome-privacy-document::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
 .welcome-privacy-document {
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   padding-right: 10px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .welcome-privacy-consent {

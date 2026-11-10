@@ -29,8 +29,7 @@
   min-height: 0;
   flex: 1;
   padding: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-width: none;
 }
 .queue-track-card {
   display: flex;
@@ -69,14 +68,9 @@
   scroll-padding-bottom: 120px;
 }
 .queue-card-scroll::-webkit-scrollbar {
-  width: 4px;
-}
-.queue-card-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--border);
-}
-.queue-card-scroll::-webkit-scrollbar-track {
-  background: transparent;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .queue-track-card,
