@@ -26,7 +26,7 @@ NonsPlayer 是一款基于 Tauri v2 (Rust + React) 的高音质流媒体与本�
 | `mobile-drawer`    | `v1.4.0` | 彻底修复移动端设置独立子界面退出后设置抽屉意外退出问题（跨卸载生命周期请求追踪消费、插件配置物理返回拦截）    | **已完成** | [mobile-drawer/v1.4.0/plan.md](mobile-drawer/v1.4.0/plan.md)       | [mobile-drawer/v1.4.0/result.md](mobile-drawer/v1.4.0/result.md)       |
 | `mobile-drawer`    | `v1.5.0` | 移动端设置抽屉快速唤出响应度与纯合成丝滑度深度优化（关闭态触控穿透隔离、快速轻扫速度判定、纯GPU合成背景缩放） | **已完成** | [mobile-drawer/v1.5.0/plan.md](mobile-drawer/v1.5.0/plan.md)       | [mobile-drawer/v1.5.0/result.md](mobile-drawer/v1.5.0/result.md)       |
 | `mobile-drawer`    | `v1.6.0` | 移动端设置按钮预按外围光晕与伪焦点彻底根除（finalFocus解绑、无序失焦、Android标题栏焦点与粘性Hover样式重置）  | **已完成** | [mobile-drawer/v1.6.0/plan.md](mobile-drawer/v1.6.0/plan.md)       | [mobile-drawer/v1.6.0/result.md](mobile-drawer/v1.6.0/result.md)       |
-| `upstream-sync`    | `v1.0.0` | 上游原仓库最新发布（1.12.3 & 1.12.4）审查与合并（批量操作工具栏、Checkbox统一、下载重构、启动竞态修复集成） | **进行中** | [upstream-sync/v1.0.0/plan.md](upstream-sync/v1.0.0/plan.md)       | [upstream-sync/v1.0.0/result.md](upstream-sync/v1.0.0/result.md)       |
+| `upstream-sync`    | `v1.0.0` | 上游原仓库最新发布（1.12.3 & 1.12.4）审查与合并（批量操作工具栏、Checkbox统一、下载重构、启动竞态修复集成）   | **已完成** | [upstream-sync/v1.0.0/plan.md](upstream-sync/v1.0.0/plan.md)       | [upstream-sync/v1.0.0/result.md](upstream-sync/v1.0.0/result.md)       |
 
 ---
 

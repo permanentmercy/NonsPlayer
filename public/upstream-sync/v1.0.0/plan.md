@@ -5,6 +5,7 @@
 上游原仓库（`upstream: https://github.com/Miaoyww/NonsPlayer.git`）已发布 `v1.12.3` 与 `v1.12.4` 更新（提交范围 `117ad59..8563fbd`，共 15 个提交）。
 
 本版本目标：
+
 - 审查上游最新提交改动内容与技术实现细节；
 - 将 `upstream/main` 平滑合并进当前分支 `feature/cloud-sync`；
 - 妥善解决合并可能产生的冲突，完整保留我们实现的特性（云端双向同步服务、B站适配器支持、移动端 YouTube 风格跟手抽屉动画、快速唤出优化及外围光晕修复）与上游新增特性（批量操作工具栏、shadcn Checkbox 统一选曲、下载管理重构、启动任务栏封面竞态修复等）；
@@ -15,6 +16,7 @@
 ## 2. 上游更新审查与改动分析
 
 ### 2.1 上游提交列表 (117ad59..8563fbd)
+
 1. `815523c` feat(ui): 批量选择改用 shadcn 复选框（新增 `app/src/components/ui/checkbox.tsx`）
 2. `b2f53b3` feat(playlist): 普通歌单支持批量下载
 3. `8bbaece` feat(downloads): 优化批量下载入队与队列策略
@@ -32,7 +34,9 @@
 15. `8563fbd` chore(release): 发布 1.12.4
 
 ### 2.2 潜在冲突文件预判与处理策略
+
 经交叉比对，双方共同修改的文件共有 12 个：
+
 - `app/src-tauri/src/application/mod.rs`：上游调整了 `Player::start` 参数注入与 `downloads_add_many` 注册，我们增加了 `bundled_adapters` 挂载与后台 `cloud_sync`，两者修改区域不同，可完美结合；
 - `app/src/components/music/track-list.tsx`：上游引入 `<Checkbox>` 并移除 `selectedKey`，我们增加了移动端长按防误触和操作菜单列，合并时保留移动端菜单列并采用上游统一的 Checkbox；
 - `app/src/features/library/music-library/mobile-music-library.tsx`：上游接入了批量工具栏，我们移除了冗余的设置按钮，合并时兼顾两项改动；
