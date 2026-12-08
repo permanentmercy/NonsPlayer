@@ -31,6 +31,7 @@ NonsPlayer 是一款基于 Tauri v2 (Rust + React) 的高音质流媒体与本�
 | `desktop-scrollbar` | `v1.0.0` | PC 端全局及内容区域滚动条彻底隐藏与无缝滚轮/触控板平滑滚动优化                                                | **已完成** | [desktop-scrollbar/v1.0.0/plan.md](desktop-scrollbar/v1.0.0/plan.md) | [desktop-scrollbar/v1.0.0/result.md](desktop-scrollbar/v1.0.0/result.md) |
 | `upstream-sync`     | `v1.1.0` | 上游原仓库最新发布（1.12.5）审查与合并（在线音频失效重试、桌面歌词右键菜单修复、本地歌单扫描表结构修复）      | **已完成** | [upstream-sync/v1.1.0/plan.md](upstream-sync/v1.1.0/plan.md)         | [upstream-sync/v1.1.0/result.md](upstream-sync/v1.1.0/result.md)         |
 | `windows-build`     | `v1.0.2` | 合并上游 v1.12.5 后的 PC 端 Windows Release 与 Android ARM64 APK 双端重新编译与替换验证                       | **已完成** | [windows-build/v1.0.2/plan.md](windows-build/v1.0.2/plan.md)         | [windows-build/v1.0.2/result.md](windows-build/v1.0.2/result.md)         |
+| `upstream-sync` | `v1.2.0` | 审查并合并上游 v1.12.6 和后续主分支提交，验证 Windows x64 和 Android ARM64 构建 | **已完成** | [计划](upstream-sync/v1.2.0/plan.md) | [结果](upstream-sync/v1.2.0/result.md) |
 
 ---
 
