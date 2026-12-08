@@ -19,11 +19,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(crate) use super::web_audio::{Control, Feedback, FeedbackKind};
-use super::{
-    engine::Resource,
-    web_audio::{NextSource, WebAudio},
-};
+use super::{control::NextSource, engine::Resource};
+use super::control::{Control, Feedback, FeedbackKind};
 
 struct Session {
     stream: Option<cpal::Stream>,
@@ -46,7 +43,6 @@ impl Drop for Session {
 
 pub(crate) struct AudioEngine {
     control: Control,
-    transport: WebAudio,
     session: Option<Session>,
     current: Option<(ResolvedTrack, Resource, u64)>,
     prepared: Option<(ResolvedTrack, Resource, u64)>,
@@ -61,7 +57,6 @@ impl AudioEngine {
     pub fn new() -> AppResult<Self> {
         Ok(Self {
             control: Control::default(),
-            transport: WebAudio::new()?,
             session: None,
             current: None,
             prepared: None,
@@ -86,20 +81,7 @@ impl AudioEngine {
                 .is_some_and(|session| session.output_failed.load(Ordering::Acquire));
         if changed {
             // Validate saved endpoint IDs even when nothing is playing.
-            let device = select_device(state.device_id.as_deref())?;
-            let supported = device.default_output_config().map_err(|error| {
-                crate::infrastructure::diagnostics::warn_error(
-                    "playback.audio.output_config",
-                    &error,
-                );
-                format!("读取音频设备配置失败：{error}")
-            })?;
-            if supported.channels() == 0
-                || supported.channels() > 32
-                || supported.sample_rate() == 0
-            {
-                return Err("不支持的音频设备配置".into());
-            }
+            let _ = select_device_and_config(state.device_id.as_deref())?;
             self.control.device_id = state.device_id.clone();
         }
         self.control.fades = state.playback_options.fades;
@@ -127,7 +109,6 @@ impl AudioEngine {
     }
 
     fn cancel_prepared(&mut self) -> AppResult<()> {
-        let mut retain_outgoing = false;
         if let Some(session) = &mut self.session {
             let mut mixer = session.mixer.lock().unwrap();
             if let Some(next) = mixer.next.take() {
@@ -142,7 +123,6 @@ impl AudioEngine {
                 mixer.transition_started = false;
                 mixer.transition_finished = false;
             }
-            retain_outgoing = mixer.outgoing.is_some();
             drop(mixer);
             session
                 .decoders
@@ -150,11 +130,7 @@ impl AudioEngine {
         }
         self.prepared = None;
         self.control.next = None;
-        if retain_outgoing {
-            Ok(())
-        } else {
-            self.transport.clear_secondary()
-        }
+        Ok(())
     }
 
     pub fn prepare(
@@ -174,30 +150,28 @@ impl AudioEngine {
                 .map_err(|error| error.to_string())?;
         }
         let session = self.session.as_mut().ok_or("当前音频尚未启动")?;
-        let uri =
-            self.transport
-                .install_source(resolved.clone(), resource.clone(), true, generation)?;
+        let token = uuid::Uuid::new_v4().to_string();
         let (rate, channels) = {
             let mixer = session.mixer.lock().unwrap();
             (mixer.current.buffer.rate, mixer.current.buffer.channels)
         };
         let decoder = Decoder::spawn_with_resource(
             resolved.clone(),
-            uri.clone(),
             rate,
             channels,
             0,
             resource.clone(),
+            generation,
         )?;
         let start_ms = resolved.track.cue().map_or(0, |cue| cue.start_ms);
         session.mixer.lock().unwrap().next = Some(Voice::new(
             decoder.buffer.clone(),
             start_ms,
             start_ms,
-            uri.clone(),
+            token.clone(),
         ));
         self.control.next = Some(NextSource {
-            source: uri,
+            source: token,
             start_ms,
             end_ms: resolved.track.cue().map(|cue| cue.end_ms),
         });
@@ -209,7 +183,6 @@ impl AudioEngine {
     pub fn promote(&mut self, _app: &tauri::AppHandle, position_ms: u64) -> AppResult<()> {
         let prepared = self.prepared.take().ok_or("下一首音频尚未准备")?;
         let next = self.control.next.take().ok_or("下一首音频尚未准备")?;
-        self.transport.promote_source()?;
         self.current = Some(prepared);
         self.control.source = Some(next.source);
         self.control.start_ms = next.start_ms;
@@ -235,7 +208,7 @@ impl AudioEngine {
                 .decoders
                 .retain(|decoder| !decoder.buffer.stop.load(Ordering::Acquire));
         }
-        self.transport.clear_secondary()
+        Ok(())
     }
 
     pub fn ready_to_prepare(&mut self) -> bool {
@@ -254,8 +227,7 @@ impl AudioEngine {
         self.control.source = None;
         self.control.next = None;
         self.control.playing = false;
-        self.transport.clear_current()?;
-        self.transport.clear_secondary()
+        Ok(())
     }
 
     pub fn load(
@@ -398,35 +370,25 @@ impl AudioEngine {
         playing: bool,
         volume: f64,
     ) -> AppResult<()> {
-        let device = select_device(self.control.device_id.as_deref())?;
-        let supported = device.default_output_config().map_err(|error| {
-            crate::infrastructure::diagnostics::warn_error("playback.audio.output_config", &error);
-            format!("读取音频设备配置失败：{error}")
-        })?;
-        if supported.channels() == 0 || supported.channels() > 32 || supported.sample_rate() == 0 {
-            return Err("不支持的音频设备配置".into());
-        }
+        let (device, supported) = select_device_and_config(self.control.device_id.as_deref())?;
         self.session.take();
         self.prepared = None;
-        self.transport.clear_secondary()?;
-        let uri =
-            self.transport
-                .install_source(resolved.clone(), resource.clone(), false, generation)?;
+        let token = uuid::Uuid::new_v4().to_string();
         let cue_start_ms = resolved.track.cue().map_or(0, |cue| cue.start_ms);
         let decoder = Decoder::spawn_with_resource(
             resolved.clone(),
-            uri.clone(),
             supported.sample_rate(),
             supported.channels() as usize,
             position_ms,
             resource.clone(),
+            generation,
         )?;
         let mixer = Arc::new(Mutex::new(Mixer::new(
             Voice::new(
                 decoder.buffer.clone(),
                 cue_start_ms.saturating_add(position_ms),
                 cue_start_ms,
-                uri.clone(),
+                token.clone(),
             ),
             playing,
             volume as f32,
@@ -456,7 +418,7 @@ impl AudioEngine {
         self.control.serial = self.control.serial.wrapping_add(1);
         self.last_sequence = 0;
         self.last_status = None;
-        self.control.source = Some(uri);
+        self.control.source = Some(token);
         self.control.next = None;
         self.control.position_ms = position_ms;
         self.control.start_ms = cue_start_ms;
@@ -466,6 +428,46 @@ impl AudioEngine {
         self.current = Some((resolved, resource, generation));
         self.recovering_device = false;
         Ok(())
+    }
+}
+
+const DEVICE_CONFIG_RETRY_DELAYS_MS: [u64; 2] = [120, 240];
+
+fn select_device_and_config(
+    selected: Option<&str>,
+) -> AppResult<(cpal::Device, cpal::SupportedStreamConfig)> {
+    let mut attempt = 0usize;
+    loop {
+        let result = select_device(selected).and_then(|device| {
+            let supported = device.default_output_config().map_err(|error| {
+                crate::infrastructure::diagnostics::warn_error(
+                    "playback.audio.output_config",
+                    &error,
+                );
+                format!("读取音频设备配置失败：{error}")
+            })?;
+            if supported.channels() == 0
+                || supported.channels() > 32
+                || supported.sample_rate() == 0
+            {
+                return Err("不支持的音频设备配置".into());
+            }
+            Ok((device, supported))
+        });
+        match result {
+            Ok(pair) => return Ok(pair),
+            Err(error) => {
+                let Some(&delay_ms) = DEVICE_CONFIG_RETRY_DELAYS_MS.get(attempt) else {
+                    return Err(error);
+                };
+                attempt += 1;
+                log::warn!(
+                    target: "nons::audio",
+                    "operation=playback.audio.device_retry attempt={attempt} delay_ms={delay_ms} reason={error}"
+                );
+                std::thread::sleep(Duration::from_millis(delay_ms));
+            }
+        }
     }
 }
 
@@ -550,6 +552,10 @@ fn build_typed<T: SizedSample + Sample + FromSample<f32>>(
                 }
             },
             move |error| {
+                crate::infrastructure::diagnostics::warn_error(
+                    "playback.audio.stream_error",
+                    &error,
+                );
                 if !matches!(
                     error.kind(),
                     cpal::ErrorKind::Xrun

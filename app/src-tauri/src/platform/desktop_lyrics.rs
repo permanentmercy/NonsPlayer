@@ -305,7 +305,11 @@ fn build(app: &AppHandle) -> AppResult<WebviewWindow> {
             .set_position(position)
             .map_err(|error| error.to_string())?;
     }
+    // GTK creates the native window on show. Tao needs it for click-through.
+    #[cfg(target_os = "linux")]
+    window.show().map_err(|error| error.to_string())?;
     set_window_lock(&window, locked)?;
+    #[cfg(not(target_os = "linux"))]
     window.show().map_err(|error| error.to_string())?;
     Ok(window)
 }
@@ -340,7 +344,12 @@ pub(crate) async fn desktop_lyrics_set_enabled(enabled: bool, app: AppHandle) ->
             .await
             .map_err(|error| error.to_string())??;
     } else if let Some(window) = app.get_webview_window(LABEL) {
-        window.close().map_err(|error| error.to_string())?;
+        window
+            .close()
+            .inspect_err(|error| {
+                crate::infrastructure::diagnostics::warn("desktop_lyrics.close", error)
+            })
+            .map_err(|error| error.to_string())?;
     }
     let value = state(&app);
     let _ = app.emit(EVENT, value);

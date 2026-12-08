@@ -1,5 +1,10 @@
 //! Browser execution endpoint. Only the current opaque URL is exposed to the main WebView.
 //! Audio bodies stream with backpressure; no audio bytes enter IPC or a whole-file buffer.
+use super::control::{Control, Feedback};
+#[cfg(test)]
+use super::control::FeedbackKind;
+#[cfg(target_os = "android")]
+use super::control::{NextSource, emit_web_audio};
 use crate::model::{AppResult, ResolvedTrack};
 use axum::{
     body::Body,
@@ -9,67 +14,7 @@ use axum::{
     Router,
 };
 use futures_util::StreamExt;
-use serde::{Deserialize, Serialize};
 use std::sync::{Arc, RwLock};
-#[cfg(target_os = "android")]
-use tauri::Emitter;
-
-#[derive(Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Control {
-    pub serial: u64,
-    pub source: Option<String>,
-    pub seek_id: u64,
-    pub position_ms: u64,
-    pub start_ms: u64,
-    pub end_ms: Option<u64>,
-    pub playing: bool,
-    pub volume: f64,
-    pub fades: bool,
-    pub crossfade_ms: u32,
-    pub device_id: Option<String>,
-    pub next: Option<NextSource>,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NextSource {
-    pub source: String,
-    pub start_ms: u64,
-    pub end_ms: Option<u64>,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Feedback {
-    pub serial: u64,
-    pub sequence: u64,
-    pub kind: FeedbackKind,
-    pub position_ms: u64,
-    pub duration_ms: u64,
-    pub error: Option<String>,
-    #[serde(default)]
-    pub retryable: bool,
-    pub next_source: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum FeedbackKind {
-    Playing,
-    Paused,
-    Buffering,
-    Progress,
-    Ended,
-    Error,
-    Stopped,
-    Transition,
-    TransitionEnd,
-    PreloadError,
-    DeviceDefault,
-    #[cfg(not(target_os = "android"))]
-    DeviceError,
-}
 
 struct Source {
     token: String,
@@ -190,8 +135,7 @@ impl WebAudio {
     pub fn emit(&mut self, app: &tauri::AppHandle) -> AppResult<()> {
         self.control.serial += 1;
         self.last_sequence = 0;
-        app.emit_to("main", "web-audio-control", &self.control)
-            .map_err(|e| e.to_string())
+        emit_web_audio(app, &self.control)
     }
 
     #[cfg(target_os = "android")]
@@ -220,65 +164,6 @@ impl WebAudio {
         {
             self.control.next = None;
             self.retired_until = None;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn install_source(
-        &mut self,
-        resolved: ResolvedTrack,
-        resource: super::engine::Resource,
-        secondary: bool,
-        generation: u64,
-    ) -> AppResult<String> {
-        let token = uuid::Uuid::new_v4().to_string();
-        let uri = format!("http://{}/{}", self.streams.authority, token);
-        let (cancelled, _) = tokio::sync::watch::channel(false);
-        let slot = if secondary {
-            &self.streams.secondary
-        } else {
-            &self.streams.source
-        };
-        if let Some(previous) = slot
-            .write()
-            .map_err(|_| "音频资源状态不可用")?
-            .replace(Arc::new(Source {
-                token,
-                generation,
-                resolved,
-                resource,
-                cancelled,
-            }))
-        {
-            let _ = previous.cancelled.send(true);
-        }
-        Ok(uri)
-    }
-
-    pub(super) fn promote_source(&mut self) -> AppResult<()> {
-        let mut current = self
-            .streams
-            .source
-            .write()
-            .map_err(|_| "音频资源状态不可用")?;
-        let mut next = self
-            .streams
-            .secondary
-            .write()
-            .map_err(|_| "音频资源状态不可用")?;
-        std::mem::swap(&mut *current, &mut *next);
-        Ok(())
-    }
-
-    pub(super) fn clear_current(&mut self) -> AppResult<()> {
-        if let Some(source) = self
-            .streams
-            .source
-            .write()
-            .map_err(|_| "音频资源状态不可用")?
-            .take()
-        {
-            let _ = source.cancelled.send(true);
         }
         Ok(())
     }
@@ -569,42 +454,21 @@ async fn stream(
                     .filter(|url| *url != source.resolved.uri.as_str()),
             );
         }
-        let mut last = None;
-        for (index, url) in urls.iter().enumerate() {
-            let uri = url::Url::parse(url).map_err(|_| StatusCode::BAD_GATEWAY)?;
-            let mut upstream = state
-                .client
-                .request(request.method().clone(), uri)
-                .header(header::ACCEPT_ENCODING, "identity");
-            if let Some(resource) = &source.resource {
-                for (name, value) in resource.headers() {
-                    if let (Ok(name), Ok(value)) = (
-                        header::HeaderName::try_from(name),
-                        header::HeaderValue::try_from(value),
-                    ) {
-                        upstream = upstream.header(name, value);
-                    }
-                }
-            }
-            for name in [header::RANGE, header::IF_RANGE] {
-                if let Some(value) = request.headers().get(&name) {
-                    upstream = upstream.header(name, value);
-                }
-            }
-            let response = tokio::select! {
-                _ = cancelled.changed() => return Err(StatusCode::GONE),
-                result = upstream.send() => result.map_err(|_| StatusCode::BAD_GATEWAY)?,
-            };
-            if can_retry(response.status()) && index + 1 < urls.len() {
-                log::debug!(target: "nons::audio", "operation=audio_stream.retry index={index} status={}", response.status());
-                continue;
-            }
-            last = Some(response);
-            break;
-        }
-        let upstream = last.ok_or(StatusCode::BAD_GATEWAY)?;
+        let owned_urls: Vec<String> = urls.into_iter().map(str::to_owned).collect();
+        let initial_range = request.headers().get(header::RANGE).cloned();
+        let if_range = request.headers().get(header::IF_RANGE).cloned();
+        let (upstream, _) = fetch_upstream(
+            &state.client,
+            &owned_urls,
+            source.resource.as_ref(),
+            request.method(),
+            initial_range.as_ref(),
+            if_range.as_ref(),
+            &mut cancelled,
+        )
+        .await?;
         let upstream_url = upstream.url().clone();
-        let ignored_range = (upstream.status() == StatusCode::OK)
+        let ignored_range = (upstream.status() == StatusCode::OK && if_range.is_none())
             .then_some(requested_range)
             .flatten()
             .and_then(|(start, end)| {
@@ -802,11 +666,12 @@ async fn stream(
                         if let Some(audit) = &audit {
                             log::warn!(
                                 target: "nons::audio",
-                                "operation=audio_stream.body_error status={} host={} delivered_bytes={} expected_bytes={}",
+                                "operation=audio_stream.body_error status={} host={} delivered_bytes={} expected_bytes={} reason={}",
                                 audit.status,
                                 audit.host,
                                 delivered,
                                 audit.expected_bytes.map_or_else(|| "-".to_owned(), |bytes| bytes.to_string()),
+                                crate::infrastructure::diagnostics::field(&error.to_string()),
                             );
                         }
                         Some((Err(error), (body, cancelled, permit, source, audit, delivered)))
@@ -843,6 +708,65 @@ async fn stream(
     Ok(Response::from_parts(parts, Body::from_stream(stream)))
 }
 
+async fn fetch_upstream(
+    client: &reqwest::Client,
+    urls: &[String],
+    resource: Option<&Arc<crate::music::manager::ResourceTicket>>,
+    method: &axum::http::Method,
+    range: Option<&header::HeaderValue>,
+    if_range: Option<&header::HeaderValue>,
+    cancelled: &mut tokio::sync::watch::Receiver<bool>,
+) -> Result<(reqwest::Response, usize), StatusCode> {
+    for (index, url) in urls.iter().enumerate() {
+        let uri = url::Url::parse(url).map_err(|_| StatusCode::BAD_GATEWAY)?;
+        let mut upstream = client
+            .request(method.clone(), uri)
+            .header(header::ACCEPT_ENCODING, "identity");
+        if let Some(resource) = resource {
+            for (name, value) in resource.headers() {
+                if let (Ok(name), Ok(value)) = (
+                    header::HeaderName::try_from(name),
+                    header::HeaderValue::try_from(value),
+                ) {
+                    upstream = upstream.header(name, value);
+                }
+            }
+        }
+        if let Some(value) = range {
+            upstream = upstream.header(header::RANGE, value);
+        }
+        if let Some(value) = if_range {
+            upstream = upstream.header(header::IF_RANGE, value);
+        }
+        let response = tokio::select! {
+            _ = cancelled.changed() => return Err(StatusCode::GONE),
+            result = upstream.send() => match result {
+                Ok(response) => response,
+                Err(error) => {
+                    crate::infrastructure::diagnostics::warn_error(
+                        "audio_stream.upstream_request",
+                        &error.without_url(),
+                    );
+                    if index + 1 < urls.len() {
+                        continue;
+                    }
+                    return Err(StatusCode::BAD_GATEWAY);
+                }
+            },
+        };
+        if can_retry(response.status()) && index + 1 < urls.len() {
+            log::debug!(
+                target: "nons::audio",
+                "operation=audio_stream.retry index={index} status={}",
+                response.status()
+            );
+            continue;
+        }
+        return Ok((response, index));
+    }
+    Err(StatusCode::BAD_GATEWAY)
+}
+
 fn requested_range(value: Option<&header::HeaderValue>) -> Option<(u64, Option<u64>)> {
     let value = value?.to_str().ok()?.strip_prefix("bytes=")?;
     if value.contains(',') {
@@ -850,10 +774,15 @@ fn requested_range(value: Option<&header::HeaderValue>) -> Option<(u64, Option<u
     }
     let (start, end) = value.split_once('-')?;
     let start = start.parse().ok()?;
-    let end = (!end.is_empty())
-        .then(|| end.parse().ok())
-        .flatten()
-        .filter(|end| *end >= start);
+    let end = if end.is_empty() {
+        None
+    } else {
+        let end = end.parse().ok()?;
+        if end < start {
+            return None;
+        }
+        Some(end)
+    };
     Some((start, end))
 }
 

@@ -25,21 +25,20 @@ impl Decoder {
     #[cfg(test)]
     pub fn spawn(
         resolved: ResolvedTrack,
-        uri: String,
         rate: u32,
         channels: usize,
         position_ms: u64,
     ) -> AppResult<Self> {
-        Self::spawn_with_resource(resolved, uri, rate, channels, position_ms, None)
+        Self::spawn_with_resource(resolved, rate, channels, position_ms, None, 0)
     }
 
     pub(super) fn spawn_with_resource(
         resolved: ResolvedTrack,
-        uri: String,
         rate: u32,
         channels: usize,
         position_ms: u64,
         resource: Resource,
+        generation: u64,
     ) -> AppResult<Self> {
         let cue = resolved.track.cue();
         let start_ms = cue
@@ -54,7 +53,9 @@ impl Decoder {
             .name("nons-ffmpeg".into())
             .spawn(move || {
                 let mut stats = DecodeStats::default();
-                if let Err(error) = decode(&resolved, &uri, &shared, start_ms, end_ms, &mut stats) {
+                if let Err(error) =
+                    decode(&resolved, &resource, generation, &shared, start_ms, end_ms, &mut stats)
+                {
                     if !shared.stop.load(Ordering::Acquire) {
                         let source =
                             crate::infrastructure::diagnostics::field(resolved.track.source_id());
@@ -66,7 +67,9 @@ impl Decoder {
                             }
                             crate::model::TrackSource::Local { .. } => "local".into(),
                         };
-                        let retryable = is_retryable_playback_error(&error);
+                        let retryable = resolved.decoded_audio.is_none()
+                            && matches!(resolved.track.source, crate::model::TrackSource::Online { .. })
+                            && is_retryable_playback_error(&error);
                         let decoded_ms = if stats.source_rate == 0 {
                             0
                         } else {
@@ -109,7 +112,8 @@ impl Drop for Decoder {
 
 fn decode(
     resolved: &ResolvedTrack,
-    uri: &str,
+    resource: &Resource,
+    generation: u64,
     shared: &Arc<Buffer>,
     start_ms: u64,
     end_ms: Option<u64>,
@@ -125,10 +129,7 @@ fn decode(
                 .map_err(|error| format!("打开本地音频失败：{error}"))?,
         )
     } else {
-        AudioReader::new(
-            HttpAudioSource::new_with_cancel_handle(uri, &shared.cancel)
-                .map_err(|error| format!("打开在线音频失败：{error}"))?,
-        )
+        AudioReader::new(open_http(resolved, resource, generation, shared)?)
     }
     .map_err(|error| format!("解析音频失败：{error}"))?;
     if end_ms.is_none() {
@@ -200,11 +201,46 @@ fn decode(
     Ok(())
 }
 
+fn open_http(
+    resolved: &ResolvedTrack,
+    resource: &Resource,
+    generation: u64,
+    shared: &Arc<Buffer>,
+) -> AppResult<HttpAudioSource> {
+    let headers: &[(String, String)] = resource.as_ref().map_or(&[], |ticket| ticket.headers());
+    let urls = resource
+        .as_ref()
+        .map_or_else(|| vec![resolved.uri.as_str()], |ticket| ticket.urls());
+    let mut last_error = None;
+    for url in urls {
+        let guard = resource.clone();
+        let allow = move || {
+            guard
+                .as_ref()
+                .is_none_or(|ticket| ticket.check(generation).is_ok())
+        };
+        match HttpAudioSource::new_with_request_options(url, &shared.cancel, headers, allow) {
+            Ok(source) => return Ok(source),
+            Err(error) => last_error = Some(error.to_string()),
+        }
+    }
+    Err(format!(
+        "打开在线音频失败：{}",
+        last_error.unwrap_or_else(|| "没有可用的音频地址".into())
+    ))
+}
+
 pub(super) fn is_retryable_playback_error(error: &str) -> bool {
     let error = error.to_ascii_lowercase();
     error.contains("http error status: 403")
         || error.contains("http error status: 410")
         || error.contains("invalid data found when processing input")
+        || error.contains("ffmpeg error -5:")
+        || error.contains("max network retries reached")
+        || error.contains("server does not support range requests")
+        || error.contains("transport error: http request failed")
+        || error.contains("transport error: http request timeout")
+        || error.contains("transport error: http connection failed")
 }
 
 fn drain(
@@ -286,6 +322,10 @@ mod tests {
         assert!(is_retryable_playback_error(
             "音频解码失败：FFmpeg error -1094995529: Invalid data found when processing input"
         ));
+        assert!(is_retryable_playback_error(
+            "音频解码失败：FFmpeg error -5: I/O error"
+        ));
+        assert!(is_retryable_playback_error("HTTP reconnect timeout"));
         assert!(!is_retryable_playback_error(
             "打开在线音频失败：HTTP error: HTTP error status: 404"
         ));

@@ -4,6 +4,40 @@
 
 ## [Unreleased]
 
+### 本地音乐与播放
+
+- 桌面在线播放改为由原生解码器直接连接音源，按解码器实际请求的范围读取，不再经本地 HTTP 中转，也不再主动切成 128 KiB 首段和 1 MiB 续段。此前部分音源在续段时忽略 Range，导致播放反复断流重连，需要频繁缓冲。
+
+### 歌词与界面
+
+- 修复 Linux 上打开或在启动时恢复已锁定的桌面歌词可能导致应用崩溃的问题。
+
+### 诊断日志
+
+- 补全播放、设备切换、桌面歌词、下载、歌单和界面回退路径的错误日志，便于从本机日志定位故障。
+
+## [1.12.6] - 2026-12-06
+
+![NonsPlayer v1.12.6 在线播放与媒体控制稳定性修复头图](https://raw.githubusercontent.com/Miaoyww/Nons/v1.12.6/docs/release-assets/header.png)
+
+NonsPlayer 1.12.6 在线播放与媒体控制稳定性修复。本次 Release 提供 **Windows x64、Linux x64、Android ARM64** 构建附件：Windows 提供 MSI、EXE 安装包与免安装便携 ZIP，Linux 提供 AppImage 与 deb，Android 提供 ARM64 试用 APK。
+
+### 本地音乐与播放
+
+- Windows 系统媒体控制在独立线程运行，避免音频设备切换时的 COM 模式冲突。设备配置读取失败时短暂重试，自动切换时从实际播放进度恢复。
+- 桌面在线播放支持分段拉取和断流重试，资源租约上限延长至 30 分钟，减少长连接断流或租约过期时的播放中断。
+- 桌面在线播放遇到 `FFmpeg error -5: I/O error` 等可恢复的读取错误时，从原进度重新解析并播放。每次播放同一首歌时最多自动重试三次。
+
+### 安装与使用提示
+
+- Windows x64 安装版可通过内置更新获取新版；便携版请完整解压 `Nons_1.12.6_windows_x64_portable.zip` 后运行 `Nons.exe`，并保留 `data/` 目录。系统需已有 Microsoft Edge WebView2 Runtime。
+- Linux x64 提供 AppImage 与 deb；Android 提供 ARM64 试用 APK。
+
+### 已知限制与发布验收
+
+- 本次未提供 macOS 构建；macOS 安装与基本播放尚未完成验收。Android 仍为 ARM64 试用版，正式移动端发布待后续完成。
+- 在线播放断流重试、音频设备切换和系统媒体控制恢复仍需使用 Windows 发布构建结合真实在线曲目与音频设备验证；自动化测试不替代这些验收。
+
 ## [1.12.5] - 2026-11-24
 
 ![NonsPlayer v1.12.5 播放恢复与升级兼容修复头图](https://raw.githubusercontent.com/Miaoyww/Nons/v1.12.5/docs/release-assets/header.png)
