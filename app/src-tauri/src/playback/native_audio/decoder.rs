@@ -236,6 +236,7 @@ pub(super) fn is_retryable_playback_error(error: &str) -> bool {
         || error.contains("http error status: 410")
         || error.contains("invalid data found when processing input")
         || error.contains("ffmpeg error -5:")
+        || error.contains("http reconnect timeout")
         || error.contains("max network retries reached")
         || error.contains("server does not support range requests")
         || error.contains("transport error: http request failed")
