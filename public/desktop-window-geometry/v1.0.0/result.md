@@ -1,0 +1,30 @@
+# 桌面端窗口几何记忆与无闪烁启动恢复结果 (`v1.0.0`)
+
+## 1. 变更摘要
+
+| 文件                                         | 变更说明                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/src-tauri/tauri.conf.json`              | 为 `app.windows[0]`（`"main"`）增加 `"visible": false`，避免启动时先创建并显示默认 `1200×720` 窗口再拉伸                                                                                                                                                                                                                                                           |
+| `app/src-tauri/src/platform/mod.rs`          | 在 `#[cfg(desktop)]` 下注册 `window_state` 子模块                                                                                                                                                                                                                                                                                                                  |
+| `app/src-tauri/src/platform/window_state.rs` | 新增桌面主窗口几何记忆与无闪烁恢复模块：`WindowGeometry`、`MonitorWorkArea`、`WindowStateTracker`、`parse_window_geometry`、`resolve_restored_geometry`、`save_main_window_geometry`、`schedule_main_window_save`、`restore_and_show_main_window` 及单元测试                                                                                                       |
+| `app/src-tauri/src/platform/desktop.rs`      | 移除旧版 `WindowSize` / `WindowSizeSave` 与仅限尺寸的节流逻辑；导出 `save_main_window_size` 别名保持 `application` 退出钩子兼容；在 `confirm_main_close` 隐藏/退出前主动保存几何状态；在 `setup` 中接入 `WindowStateTracker` 与 `restore_and_show_main_window`；在 `on_window_event` 中同时监听 `Resized`、`Moved` 与 `ScaleFactorChanged` 触发 300ms 尾缘防抖保存 |
+
+## 2. 解决的具体问题
+
+1. **启动不再“先建小窗再延伸”**
+   - 窗口初始化保持隐藏，在 `desktop::setup` 内先读取持久化尺寸与坐标、依据当前显示器列表与混合 DPI 工作区校验、按先位置后尺寸顺序应用并在需要时执行最大化，最后统一 `show()` + `set_focus()`（`plugin-probe` 特性保持隐藏，首次安装与异常路径均保障正常显示）。
+2. **窗口坐标记忆与跨显示器/重连兜底**
+   - 在沿用 `"mainWindowSize"` 设置键并兼容旧版无 `x`/`y` JSON 的前提下，同步持久化物理外框坐标 `(x, y)`。
+   - 多显示器场景下优先定位至包含窗口中心点或左上角的目标显示器（混合 DPI 先移动再设逻辑尺寸）；外接显示器断开或窗口部分越界时自动回退主显示器并钳位尺寸与位置至工作区内。
+3. **修复窗口大小与位置记忆偶发丢失**
+   - `save_main_window_geometry` 跳过未完成启动恢复、最小化（`is_minimized`）或隐藏（`!is_visible`）状态，过滤 `< 100` 逻辑尺寸及 `<= -30000`（如 Windows `-32000`）无效坐标；最大化时保留上一次正常非最大化尺寸并确保保留当前显示器有效坐标。
+   - 将原 300ms 前缘节流改为 300ms 尾缘防抖 + 启动恢复后 500ms 回声抑制，并在关闭弹窗确认、系统关闭请求、托盘退出及应用退出前主动写入最新可见几何状态。
+
+## 3. 自动化验证记录
+
+| 检查项                     | 命令                                                                                                                                                                                                                                     | 结果                                                                                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust 静态检查              | `cargo check --manifest-path app/src-tauri/Cargo.toml`                                                                                                                                                                                   | 通过（exit code 0）                                                                                                                                                                                                                                |
+| Rust `platform::` 单元测试 | `$manifest = (Resolve-Path 'app/src-tauri/tests/windows-test.manifest').Path; $env:RUSTFLAGS = "-C link-arg=/MANIFEST:EMBED -C link-arg=/MANIFESTINPUT:$manifest"; cargo test --manifest-path app/src-tauri/Cargo.toml --lib platform::` | 通过：12 passed, 0 failed, 1 ignored (`installed_fonts_can_be_enumerated`, requires installed desktop fonts)（注：本地 `rustc 1.97.0` 默认链接测试二进制未自动嵌入 `windows-test.manifest` 时会触发 `0xc0000139`，显式传入仓库测试清单后正常运行） |
+| 前端与脚本测试             | `pnpm --dir app test`                                                                                                                                                                                                                    | 通过：736 passed, 0 failed, 0 skipped                                                                                                                                                                                                              |
+| 代码格式化检查             | `pnpm --dir app format:prettier; pnpm --dir app format:check; cargo fmt --manifest-path app/src-tauri/Cargo.toml -- --check`                                                                                                             | 通过（exit code 0）                                                                                                                                                                                                                                |

@@ -15,6 +15,7 @@
       {
         "title": "Nons",
         "decorations": false,
+        "visible": false,
         "minWidth": 1200,
         "minHeight": 720,
         "width": 1200,
