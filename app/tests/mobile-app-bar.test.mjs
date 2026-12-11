@@ -49,22 +49,25 @@ function flatten(node) {
       : []
 }
 
-test('the tab roots get a real header with the current tab title', () => {
-  const { exports } = harness({ active: 'discover' })
-  const tree = exports.AndroidTitlebar({ playerMode: false })
-  const heading = flatten(tree).find((node) => node.type === 'h1')
-  assert.equal(heading.props.children, '发现')
-})
-
-test('every tab root can open settings from the header', () => {
+test('tab roots hide visible top header actions while keeping hidden SettingsDialog mounted', () => {
   for (const active of ['library', 'discover', 'search', 'local']) {
     const { exports } = harness({ active })
     const tree = exports.AndroidTitlebar({ playerMode: false })
-    const settings = flatten(tree).find((node) => node.type === 'SettingsDialog')
-    assert.ok(settings, `${active} must expose the settings entry`)
-    // Selecting a section closes the sheet and navigates through the workspace.
-    settings.props.onOpenPage('playback')
-    assert.deepEqual(settings.props.onOpenAccounts && [], [])
+    assert.ok(tree, `${active} renders safe-area header container`)
+    const nodes = flatten(tree)
+    assert.equal(
+      nodes.some((node) => node.type === 'h1'),
+      false,
+      `${active} must not show visible page title heading`
+    )
+    assert.equal(
+      nodes.some((node) => node.props?.['aria-label'] === '搜索音乐'),
+      false,
+      `${active} must not show top search button`
+    )
+    const settings = nodes.find((node) => node.type === 'SettingsDialog')
+    assert.ok(settings, `${active} must keep SettingsDialog mounted for drawer swipe`)
+    assert.equal(settings.props.trigger.props.hidden, true)
   }
 })
 
@@ -81,61 +84,9 @@ test('settings selection navigates into the requested section', () => {
   assert.deepEqual(navigations.at(-1), ['accounts', undefined])
 })
 
-test('the search entry stays available and is owned by the top-right button', () => {
-  const library = harness({ active: 'library' })
-  const withSearch = flatten(library.exports.AndroidTitlebar({ playerMode: false })).filter(
-    (node) => node.props?.['aria-label'] === '搜索音乐'
-  )
-  assert.equal(withSearch.length, 1)
-  // Search is no longer a bottom tab, so the header entry is never hidden: it is
-  // the only way into the search page.
-  const search = harness({ active: 'library' })
-  const stillThere = flatten(search.exports.AndroidTitlebar({ playerMode: false })).filter(
-    (node) => node.props?.['aria-label'] === '搜索音乐'
-  )
-  assert.equal(stillThere.length, 1)
-})
-
 test('detail pages and the player render no header of their own', () => {
   // Detail pages use MobilePageHeader (which owns the back button).
   assert.equal(harness({ primaryPage: false }).exports.AndroidTitlebar({ playerMode: false }), null)
   // The player is fullscreen; a top bar would sit on top of the artwork.
   assert.equal(harness({ playerMode: true }).exports.AndroidTitlebar({ playerMode: true }), null)
-})
-
-test('the header is no longer an empty decorative element', () => {
-  const { exports } = harness()
-  const tree = exports.AndroidTitlebar({ playerMode: false })
-  assert.notEqual(tree.props['aria-hidden'], 'true')
-  assert.equal(
-    flatten(tree).some((node) => node.type === 'h1'),
-    true
-  )
-})
-
-test('titlebar action buttons remove keyboard focus stop and reset outer glow styles', () => {
-  const { exports } = harness()
-  const tree = exports.AndroidTitlebar({ playerMode: false })
-  const buttons = flatten(tree).filter((node) => node.type === 'button')
-  assert.ok(buttons.length >= 1)
-  for (const btn of buttons) {
-    assert.equal(btn.props.tabIndex, -1, 'Mobile titlebar buttons must not hold tabIndex=0')
-  }
-
-  const css = readFileSync(new URL('../src/styles/android.css', import.meta.url), 'utf8')
-  assert.match(
-    css,
-    /\.android-titlebar-actions button[\s\S]*?outline:\s*none\s*!important/,
-    'Android titlebar actions must disable outline'
-  )
-  assert.match(
-    css,
-    /\.android-titlebar-actions button[\s\S]*?box-shadow:\s*none\s*!important/,
-    'Android titlebar actions must disable box-shadow'
-  )
-  assert.match(
-    css,
-    /\.android-titlebar-actions button:focus[\s\S]*?outline:\s*none\s*!important/,
-    'Android titlebar actions focus must disable outline'
-  )
 })

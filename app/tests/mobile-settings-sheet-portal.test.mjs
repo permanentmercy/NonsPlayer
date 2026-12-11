@@ -109,7 +109,11 @@ test('a leftward swipe dismisses a sheet mounted through the real Dialog.Portal'
     return jsxRuntime.jsx(Dialog.Root, {
       open,
       children: jsxRuntime.jsx(Dialog.Portal, {
-        children: jsxRuntime.jsx(Dialog.Popup, { ref: attach, id: 'settings-sheet' })
+        children: jsxRuntime.jsx(Dialog.Popup, {
+          ref: attach,
+          id: 'settings-sheet',
+          className: 'settings-sheet'
+        })
       })
     })
   }
@@ -148,10 +152,16 @@ test('a leftward swipe dismisses a sheet mounted through the real Dialog.Portal'
     'false',
     'dragging flag reset on release'
   )
+  assert.equal(drawer.getDrawerProgress(), 0, 'progress reset to 0')
+  assert.equal(
+    sheet.style.getPropertyValue('--nons-drawer-progress'),
+    '0',
+    'progress reset to 0 on sheet element'
+  )
   assert.equal(
     dom.window.document.documentElement.style.getPropertyValue('--nons-drawer-progress'),
-    '0',
-    'progress reset to 0'
+    '',
+    'must not write progress onto :root'
   )
 
   await React.act(async () => root.unmount())

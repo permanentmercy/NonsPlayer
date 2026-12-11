@@ -6,18 +6,19 @@ import { useSyncExternalStore } from 'react'
  * The drawer animation is hand-rolled on top of Base UI's `Dialog` (Base UI has a
  * `Drawer`, but that is a bottom sheet, not a side drawer). The whole animation is
  * driven by ONE number — `progress`, 0 = fully closed / off-screen left, 1 = fully
- * open — published as a CSS custom property on `:root`:
+ * open — published as a non-inheriting CSS custom property `--nons-drawer-progress`
+ * directly on the three composited targets (`.app-shell`, `.settings-sheet`,
+ * `.settings-sheet-backdrop`) instead of `:root`, avoiding whole-tree style
+ * invalidation on every drag frame. During active finger drags, matching inline
+ * `transform`/`opacity` values are also written directly to guarantee immediate
+ * 1:1 visual tracking across Android WebView builds.
  *
- *   --nons-drawer-progress   0..1, read by the transform / opacity rules
- *   [data-drawer-active]     'true' while the drawer is not fully closed
- *   [data-drawer-dragging]   'true' while a finger owns the gesture
- *
- * Writing the value straight into the CSS variable keeps the per-frame work out of
- * React: a drag updates one style property instead of re-rendering a component tree
- * on every pointermove. React only subscribes when a consumer genuinely needs the
- * number (`useDrawerProgress`), and even then the subscription is cheap because the
- * store only notifies when the value actually changes.
+ *   --nons-drawer-progress   0..1, written on the 3 composited target elements
+ *   [data-drawer-active]     'true' while the drawer is not fully closed (on :root)
+ *   [data-drawer-dragging]   'true' while a finger owns the gesture (on :root)
  */
+
+const TARGET_SELECTORS = ['.app-shell', '.settings-sheet', '.settings-sheet-backdrop'] as const
 
 /** Subscribers to the progress value (React's `useSyncExternalStore` listeners). */
 const listeners = new Set<() => void>()
@@ -27,6 +28,12 @@ let progress = 0
 
 /** True while a finger owns the gesture; CSS transitions must be disabled. */
 let dragging = false
+
+let lastActiveAttr: string | undefined
+let lastDraggingAttr: string | undefined
+let lastOpenAttr: string | undefined
+let progressFrame: number | null = null
+const cachedTargets = new Map<string, HTMLElement>()
 
 function clamp(value: number) {
   if (value < 0) return 0
@@ -53,26 +60,102 @@ function getServerSnapshot() {
   return 0
 }
 
-/** The root element the CSS contract hangs off. `null` outside a browser. */
+/** The root element the DOM state flags hang off. `null` outside a browser. */
 function rootElement() {
   if (typeof document === 'undefined') return null
   return document.documentElement ?? null
 }
 
-/** Publishes the progress value to the DOM (custom property + data attribute). */
-function publishProgress() {
+function resolveTarget(selector: string): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  const cached = cachedTargets.get(selector)
+  if (cached && cached.isConnected) return cached
+  const found = document.querySelector<HTMLElement>(selector)
+  if (found) cachedTargets.set(selector, found)
+  else cachedTargets.delete(selector)
+  return found
+}
+
+function flushProgressToTargets() {
+  const value = String(progress)
+  const translateX = `${(progress - 1) * 100}%`
+  const shellOffset = `${24 * progress}px`
+  const shellScale = 1 - 0.06 * progress
+  for (const selector of TARGET_SELECTORS) {
+    const target = resolveTarget(selector)
+    if (!target) continue
+    target.style.setProperty('--nons-drawer-progress', value)
+    if (selector === '.app-shell') {
+      target.style.transform = dragging
+        ? `translate3d(${shellOffset}, 0, 0) scale(${shellScale})`
+        : ''
+    } else if (selector === '.settings-sheet') {
+      target.style.transform = dragging ? `translate3d(${translateX}, 0, 0)` : ''
+    } else if (selector === '.settings-sheet-backdrop') {
+      target.style.opacity = dragging ? value : ''
+    }
+  }
+}
+
+function cancelScheduledProgress() {
+  if (progressFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(progressFrame)
+  }
+  progressFrame = null
+}
+
+function syncActiveFlag() {
   const root = rootElement()
   if (!root) return
-  root.style.setProperty('--nons-drawer-progress', String(progress))
-  root.dataset.drawerActive = progress > 0 || dragging ? 'true' : 'false'
+  const nextActive = progress > 0 || dragging ? 'true' : 'false'
+  if (lastActiveAttr !== nextActive || root.dataset.drawerActive !== nextActive) {
+    lastActiveAttr = nextActive
+    root.dataset.drawerActive = nextActive
+  }
+}
+
+function syncOpenFlag() {
+  const root = rootElement()
+  if (!root) return
+  const nextOpen = progress >= 1 && !dragging ? 'true' : 'false'
+  if (lastOpenAttr !== nextOpen || root.dataset.drawerOpen !== nextOpen) {
+    lastOpenAttr = nextOpen
+    root.dataset.drawerOpen = nextOpen
+  }
+}
+
+/** Publishes the progress value to the composited targets and updates state flags. */
+function publishProgress() {
+  syncActiveFlag()
+  syncOpenFlag()
+  if (dragging && typeof requestAnimationFrame === 'function') {
+    if (progressFrame === null) {
+      progressFrame = requestAnimationFrame(() => {
+        progressFrame = null
+        flushProgressToTargets()
+      })
+    }
+    return
+  }
+  cancelScheduledProgress()
+  flushProgressToTargets()
 }
 
 /** Publishes the drag flag to the DOM (data attribute). */
 function publishDragging() {
   const root = rootElement()
   if (!root) return
-  root.dataset.drawerDragging = dragging ? 'true' : 'false'
-  root.dataset.drawerActive = progress > 0 || dragging ? 'true' : 'false'
+  const nextDragging = dragging ? 'true' : 'false'
+  if (lastDraggingAttr !== nextDragging || root.dataset.drawerDragging !== nextDragging) {
+    lastDraggingAttr = nextDragging
+    root.dataset.drawerDragging = nextDragging
+  }
+  syncActiveFlag()
+  syncOpenFlag()
+  if (!dragging) {
+    cancelScheduledProgress()
+    flushProgressToTargets()
+  }
 }
 
 /** Current drawer progress: 0 = fully closed (off-screen left), 1 = fully open. */
@@ -113,11 +196,11 @@ export function isDrawerDragging(): boolean {
 
 /** progress = 0 and dragging = false. */
 export function resetDrawer(): void {
-  setDrawerProgress(0)
   setDrawerDragging(false)
+  setDrawerProgress(0)
 }
 
 // Publish the initial state so the DOM contract is true from the very first frame:
-// the custom property exists and both data attributes are present (both 'false').
+// both data attributes are present (both 'false').
 publishProgress()
 publishDragging()

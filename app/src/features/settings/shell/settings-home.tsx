@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AccountAvatar } from '@/features/account/account-avatar'
@@ -6,7 +7,7 @@ import { useMusicSources } from '@/features/music/use-music-sources'
 import { settingsSections } from './settings-sections'
 import { isAndroid, isWindows } from '@/lib/platform'
 
-export function SettingsHome({
+export const SettingsHome = memo(function SettingsHome({
   onSelect
 }: {
   onSelect: (view: 'accounts' | 'settings', query?: string) => void
@@ -69,4 +70,4 @@ export function SettingsHome({
       </nav>
     </div>
   )
-}
+})

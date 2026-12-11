@@ -26,9 +26,8 @@ import {
  * and the snap are all native. JS only maps route -> scroll position and back.
  *
  * Tab roots stay mounted (a keep-alive pager), so switching tabs never
- * re-renders or re-fetches a page. Only the current page and its immediate
- * neighbours stay alive; the remaining slots keep their width so the snap
- * geometry never changes.
+ * re-renders or re-fetches a page and even fast cross-tab flings land on
+ * already-rendered content.
  */
 
 export interface PagerTab {
@@ -69,16 +68,26 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
   // started by the user's finger, not by us.
   const alignTarget = useRef(0)
   const alignTimer = useRef<number | null>(null)
+  const scrollFrame = useRef<number | null>(null)
   // The index the pager last committed itself. A route change to that index
   // came from the user's own swipe, so it must not trigger another scroll.
   const committed = useRef(-1)
+
+  const cancelScrollAnimation = useCallback((node: HTMLElement | null) => {
+    if (scrollFrame.current !== null) {
+      window.cancelAnimationFrame(scrollFrame.current)
+      scrollFrame.current = null
+    }
+    if (node) {
+      node.style.scrollSnapType = ''
+    }
+  }, [])
   // The query is tab-local state: the discover sub-tab ("daily" / "square") and the
   // local library's search keyword. The global history only holds one query, so the
   // pager remembers it per tab and restores it when the user swipes back.
   const [tabQueries, setTabQueries] = useState<ReadonlyMap<MusicView, string>>(() => new Map())
   const tabQueriesRef = useRef(tabQueries)
   tabQueriesRef.current = tabQueries
-  const [mountedWindow, setMountedWindow] = useState(() => windowFor(activeIndex, tabs.length))
   const tabKey = tabs.map((tab) => tab.id).join(',')
 
   // Remember the query of the tab that currently owns the global page.
@@ -94,38 +103,77 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     })
   }, [globalView, globalQuery])
 
-  const scrollToIndex = useCallback((index: number, behavior: ScrollBehavior = 'auto') => {
-    const node = scroller.current
-    if (!node) return
-    const width = node.clientWidth
-    if (!width) return
-    const target = width * index
-    // Already there: do not touch the scroll position at all. Setting it would
-    // arm the alignment guard and swallow the user's next swipe.
-    if (Math.abs(node.scrollLeft - target) <= 1) {
-      committed.current = index
-      return
-    }
-    aligning.current = true
-    alignTarget.current = target
-    node.scrollTo({ left: target, behavior })
-    if (alignTimer.current !== null) window.clearTimeout(alignTimer.current)
-    // `scrollend` is not available in every Android WebView, so a timer is a
-    // reliable fallback to release the guard even when the event never fires.
-    alignTimer.current = window.setTimeout(
-      () => {
+  const scrollToIndex = useCallback(
+    (index: number, behavior: ScrollBehavior = 'auto') => {
+      const node = scroller.current
+      if (!node) return
+      const width = node.clientWidth
+      if (!width) return
+      const target = width * index
+      cancelScrollAnimation(node)
+      // Already there: do not touch the scroll position at all. Setting it would
+      // arm the alignment guard and swallow the user's next swipe.
+      if (Math.abs(node.scrollLeft - target) <= 1) {
+        committed.current = index
         aligning.current = false
+        return
+      }
+      if (alignTimer.current !== null) {
+        window.clearTimeout(alignTimer.current)
         alignTimer.current = null
-      },
-      behavior === 'smooth' ? 400 : 80
-    )
-  }, [])
+      }
+      const reducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const hasRaf = typeof window.requestAnimationFrame === 'function'
+      aligning.current = true
+      alignTarget.current = target
+
+      if (behavior !== 'smooth' || reducedMotion || !hasRaf) {
+        node.scrollTo({ left: target, behavior: 'auto' })
+        committed.current = index
+        // `scrollend` is not available in every Android WebView, so a timer is a
+        // reliable fallback to release the guard even when the event never fires.
+        alignTimer.current = window.setTimeout(() => {
+          aligning.current = false
+          alignTimer.current = null
+        }, 80)
+        return
+      }
+
+      // Snappy easeOutQuart curve replacing WebView's sluggish ~500ms+ smooth scroll.
+      const startLeft = node.scrollLeft
+      const distance = target - startLeft
+      const pages = Math.max(1, Math.round(Math.abs(distance) / width))
+      const duration = pages > 1 ? 190 : 160
+      const nowFn = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+      const startTime = nowFn()
+      node.style.scrollSnapType = 'none'
+
+      const step = () => {
+        const current = nowFn()
+        const progress = Math.min(1, Math.max(0, (current - startTime) / duration))
+        const eased = 1 - Math.pow(1 - progress, 4)
+        node.scrollLeft = startLeft + distance * eased
+        if (progress < 1) {
+          scrollFrame.current = window.requestAnimationFrame(step)
+        } else {
+          scrollFrame.current = null
+          node.scrollLeft = target
+          node.style.scrollSnapType = ''
+          committed.current = index
+          aligning.current = false
+        }
+      }
+      scrollFrame.current = window.requestAnimationFrame(step)
+    },
+    [cancelScrollAnimation]
+  )
 
   // Route -> scroll. `useLayoutEffect` so the pager already sits at the right
   // offset on the first frame it becomes visible (no jump away from slot 0).
   useLayoutEffect(() => {
     if (!visible) return
-    setMountedWindow(windowFor(activeIndex, tabs.length))
     // The change came from our own scroll commit: the pager is already there.
     if (committed.current === activeIndex) return
     const node = scroller.current
@@ -138,13 +186,15 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
         const retry = scroller.current
         if (!retry || !retry.clientWidth) return
         const offset = retry.clientWidth * activeIndex
-        scrollToIndex(activeIndex, Math.abs(retry.scrollLeft - offset) > 1 ? 'smooth' : 'auto')
+        const behaviour: ScrollBehavior =
+          committed.current !== -1 && Math.abs(retry.scrollLeft - offset) > 1 ? 'smooth' : 'auto'
+        scrollToIndex(activeIndex, behaviour)
       })
       return () => window.cancelAnimationFrame(frame)
     }
     const target = width * activeIndex
     const behaviour: ScrollBehavior =
-      node && Math.abs(node.scrollLeft - target) > 1 ? 'smooth' : 'auto'
+      committed.current !== -1 && node && Math.abs(node.scrollLeft - target) > 1 ? 'smooth' : 'auto'
     scrollToIndex(activeIndex, behaviour)
   }, [activeIndex, visible, tabs.length, tabKey, scrollToIndex])
 
@@ -154,6 +204,10 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     if (!node || !visible) return
     let settleTimer: number | null = null
     const commit = () => {
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer)
+        settleTimer = null
+      }
       if (aligning.current) return
       const width = node.clientWidth
       if (!width) return
@@ -161,7 +215,6 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
         0,
         Math.min(tabsRef.current.length - 1, Math.round(node.scrollLeft / width))
       )
-      setMountedWindow(windowFor(index, tabsRef.current.length))
       const target = tabsRef.current[index]
       if (!target) return
       committed.current = index
@@ -187,7 +240,7 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
       }
       // Debounced fallback for WebViews without `scrollend`.
       if (settleTimer !== null) window.clearTimeout(settleTimer)
-      settleTimer = window.setTimeout(commit, 120)
+      settleTimer = window.setTimeout(commit, 50)
     }
     node.addEventListener('scroll', onScroll, { passive: true })
     node.addEventListener('scrollend', onScrollEnd)
@@ -211,11 +264,17 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     let startY = 0
     let startT = 0
     let startScrollLeft = 0
+    let scrollerWidth = 1
+    let drawerWidth = 320
     let drawerStartX = 0
     let axis: 'x' | 'y' | null = null
     let dragging = false
+    let tabDragging = false
     let requested = false
     let travel = 0
+    let lastX = 0
+    let lastT = 0
+    let velocityX = 0
 
     const getDrawerWidth = () =>
       Math.min(320, (typeof window !== 'undefined' ? window.innerWidth : 320) * 0.84) || 320
@@ -226,14 +285,21 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
       startX = touch.clientX
       startY = touch.clientY
       startT = event.timeStamp || Date.now()
+      lastX = touch.clientX
+      lastT = startT
+      velocityX = 0
       startScrollLeft = node.scrollLeft
+      scrollerWidth = node.clientWidth || 1
+      drawerWidth = getDrawerWidth()
       drawerStartX = touch.clientX
       axis = null
       dragging = false
+      tabDragging = false
       requested = false
       travel = 0
 
       // Release aligning guard on touch down so any finger gesture is immediately recognized
+      cancelScrollAnimation(node)
       aligning.current = false
       if (alignTimer.current !== null) {
         window.clearTimeout(alignTimer.current)
@@ -250,10 +316,14 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
         axis = Math.abs(dx) >= Math.abs(dy) * EDGE_AXIS_RATIO ? 'x' : 'y'
       }
 
-      if (axis === 'x' && dx > 0) {
-        const width = node.clientWidth || 1
+      if (axis === 'x') {
+        const now = event.timeStamp || Date.now()
+        const stepDt = now - lastT
+        if (stepDt > 0) velocityX = (touch.clientX - lastX) / stepDt
+        lastX = touch.clientX
+        lastT = now
         // Allow drawer opening if we are on the first page or animating/coasting into page 0
-        if (node.scrollLeft < width * 0.5) {
+        if (!tabDragging && dx > 0 && node.scrollLeft < scrollerWidth * 0.5) {
           if (node.scrollLeft > 0) {
             node.scrollLeft = 0
             committed.current = 0
@@ -277,19 +347,52 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
 
       if (dragging) {
         if (event.cancelable) event.preventDefault()
-        node.scrollLeft = 0
+        if (node.scrollLeft !== 0) node.scrollLeft = 0
         const drawerDx = Math.max(0, touch.clientX - drawerStartX)
         travel = Math.max(travel, drawerDx)
         if (!isDrawerDragging?.()) {
           setDrawerDragging?.(true)
         }
-        const drawerWidth = getDrawerWidth()
-        const progress = Math.min(1, Math.max(0, drawerDx / drawerWidth))
-        setDrawerProgress?.(progress)
-        if (travel >= EDGE_TRIGGER_DISTANCE && !requested) {
+        if (!requested) {
           requested = true
           requestSettingsSheet()
         }
+        const progress = Math.min(1, Math.max(0, drawerDx / drawerWidth))
+        setDrawerProgress?.(progress)
+      } else if (axis === 'x') {
+        tabDragging = true
+        if (event.cancelable) event.preventDefault()
+        node.style.scrollSnapType = 'none'
+        const maxScroll = Math.max(0, scrollerWidth * (tabsRef.current.length - 1))
+        node.scrollLeft = Math.max(0, Math.min(maxScroll, startScrollLeft - dx))
+      }
+    }
+    const finishTabDrag = (event: TouchEvent) => {
+      tabDragging = false
+      const touch = event.changedTouches?.[0]
+      const endX = touch ? touch.clientX : lastX
+      const totalDx = endX - startX
+      const totalDt = Math.max(1, (event.timeStamp || Date.now()) - startT)
+      const avgVx = totalDx / totalDt
+      const effectiveVx = Math.abs(velocityX) > Math.abs(avgVx) ? velocityX : avgVx
+      const maxIndex = Math.max(0, tabsRef.current.length - 1)
+      const startIndex = Math.max(
+        0,
+        Math.min(maxIndex, Math.round(startScrollLeft / scrollerWidth))
+      )
+      const targetIndex =
+        event.type === 'touchcancel'
+          ? Math.max(0, Math.min(maxIndex, Math.round(node.scrollLeft / scrollerWidth)))
+          : totalDx <= -scrollerWidth * 0.22 || (totalDx < -16 && effectiveVx <= -0.3)
+            ? Math.min(maxIndex, startIndex + 1)
+            : totalDx >= scrollerWidth * 0.22 || (totalDx > 16 && effectiveVx >= 0.3)
+              ? Math.max(0, startIndex - 1)
+              : startIndex
+      scrollToIndex(targetIndex, 'smooth')
+      committed.current = targetIndex
+      const targetTab = tabsRef.current[targetIndex]
+      if (targetTab) {
+        navigateRef.current(targetTab.view, tabQueriesRef.current.get(targetTab.view) ?? '')
       }
     }
     const onTouchEnd = (event: TouchEvent) => {
@@ -300,10 +403,11 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
         const drawerDx = Math.max(0, endX - drawerStartX)
         const dt = Math.max(1, (event.timeStamp || Date.now()) - startT)
         const velocity = drawerDx / dt
-        const drawerWidth = getDrawerWidth()
         const progress = Math.min(1, Math.max(0, drawerDx / drawerWidth))
+        const reachedThreshold = travel >= EDGE_TRIGGER_DISTANCE
         const isFling = velocity >= 0.25 && drawerDx >= 16
-        const shouldOpen = (requested || isFling) && (progress >= 0.35 || isFling || travel >= 120)
+        const shouldOpen =
+          (reachedThreshold || isFling) && (progress >= 0.35 || isFling || travel >= 120)
         if (shouldOpen) {
           if (!requested) {
             requested = true
@@ -316,20 +420,26 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
             dismissSettingsSheet?.()
           }
         }
+      } else if (tabDragging) {
+        finishTabDrag(event)
       }
       dragging = false
+      tabDragging = false
       requested = false
       travel = 0
     }
-    const onTouchCancel = () => {
+    const onTouchCancel = (event: TouchEvent) => {
       if (dragging) {
         setDrawerDragging?.(false)
         setDrawerProgress?.(0)
         if (requested) {
           dismissSettingsSheet?.()
         }
+      } else if (tabDragging) {
+        finishTabDrag(event)
       }
       dragging = false
+      tabDragging = false
       requested = false
       travel = 0
     }
@@ -346,13 +456,14 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
         setDrawerDragging?.(false)
       }
     }
-  }, [visible])
+  }, [visible, scrollToIndex])
 
   useEffect(
     () => () => {
+      cancelScrollAnimation(scroller.current)
       if (alignTimer.current !== null) window.clearTimeout(alignTimer.current)
     },
-    []
+    [cancelScrollAnimation]
   )
 
   return (
@@ -365,18 +476,11 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     >
       {tabs.map((tab, index) => (
         <div className="tab-pager-slot" key={tab.id} aria-hidden={index !== activeIndex}>
-          {mountedWindow.includes(index) ? (
-            <ScopedMusicPage view={tab.view} query={tabQueries.get(tab.view)}>
-              {renderTab(tab.id, tab.view)}
-            </ScopedMusicPage>
-          ) : null}
+          <ScopedMusicPage view={tab.view} query={tabQueries.get(tab.view)}>
+            {renderTab(tab.id, tab.view)}
+          </ScopedMusicPage>
         </div>
       ))}
     </div>
   )
-}
-
-/** Keep the current page and its immediate neighbours alive. */
-function windowFor(index: number, count: number) {
-  return Array.from({ length: count }, (_, i) => i).filter((i) => Math.abs(i - index) <= 1)
 }

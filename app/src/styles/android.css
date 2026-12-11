@@ -97,9 +97,6 @@
 :root[data-platform='android'] #music-content :is(.music-library, .relative.overflow-auto) {
   touch-action: pan-y;
 }
-:root[data-platform='android'] #music-content {
-  will-change: transform;
-}
 :root[data-platform='android'] #music-content[data-swiping='true'] {
   /* Transitions are disabled inline while the finger is down. */
   contain: paint;
@@ -294,20 +291,23 @@
 }
 .mobile-navigation {
   position: absolute;
-  inset-inline: 0;
-  bottom: 0;
+  left: calc(12px + var(--nons-safe-area-left, env(safe-area-inset-left)));
+  right: calc(12px + var(--nons-safe-area-right, env(safe-area-inset-right)));
+  bottom: calc(10px + var(--nons-safe-area-bottom, env(safe-area-inset-bottom)));
   z-index: 30;
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: calc(56px + var(--nons-safe-area-bottom, env(safe-area-inset-bottom)));
-  padding: 4px calc(12px + var(--nons-safe-area-right, 0px))
-    calc(4px + var(--nons-safe-area-bottom, env(safe-area-inset-bottom)))
-    calc(12px + var(--nons-safe-area-left, 0px));
-  border-top: 1px solid color-mix(in oklch, var(--foreground) 7%, transparent);
-  background: color-mix(in oklch, var(--background) 94%, transparent);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  max-width: 440px;
+  margin-inline: auto;
+  min-height: 58px;
+  padding: 4px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 8%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--background) 72%, transparent);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -316,24 +316,55 @@
 }
 .mobile-navigation-item {
   position: relative;
-  flex: 1 0 72px;
-  min-width: 72px;
-  height: 48px;
-  padding-inline: 8px;
-  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 64px;
+  height: 50px;
+  padding: 4px 10px;
+  border-radius: 999px;
   color: var(--muted-foreground);
-  font-size: 16px;
+  font-size: 11px;
+  line-height: 1.15;
   font-weight: 500;
   white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+.mobile-navigation-item:hover {
+  background: transparent;
+}
+.mobile-navigation-item:active {
+  transform: scale(0.96);
 }
 .mobile-navigation-item.is-selected,
 .mobile-navigation-item[aria-current='page'] {
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
   color: var(--foreground);
-  font-weight: 650;
+  font-weight: 600;
+}
+.mobile-navigation-item.is-selected:hover,
+.mobile-navigation-item[aria-current='page']:hover {
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.mobile-navigation-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.9;
 }
 .mobile-navigation-label {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 1.15;
 }
 :root[data-platform='android'] .titlebar > div:last-child {
   grid-row: 1;
@@ -350,6 +381,9 @@
 }
 :root[data-platform='android'] .titlebar[data-subpage='true'] {
   display: none;
+}
+:root[data-platform='android'] .glass-surface {
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
 }
 .mobile-page-header {
   display: flex;
@@ -707,27 +741,75 @@
   display: none;
 }
 .mobile-search-entry {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 .mobile-search-form {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--muted);
+  height: 46px;
+  padding: 4px 6px 4px 16px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 8%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--foreground) 6%, transparent);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
+.mobile-search-form:focus-within {
+  border-color: color-mix(in oklch, var(--foreground) 20%, transparent);
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+.mobile-search-input,
 .mobile-search-form input {
-  font-size: 1rem;
-  height: 48px;
+  height: 36px;
+  font-size: 15px;
 }
-.mobile-search-entry button {
-  min-height: 48px;
+.mobile-search-clear {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+}
+.mobile-search-submit {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mobile-search-submit:hover {
+  background: color-mix(in oklch, var(--foreground) 88%, transparent);
+  color: var(--background);
 }
 .mobile-search-history,
 .mobile-search-suggestions {
-  margin-top: 20px;
+  margin-top: 16px;
+}
+.mobile-search-history-chip {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 6%, transparent);
+  background: color-mix(in oklch, var(--foreground) 5%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mobile-search-suggestions-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 7%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--foreground) 4%, transparent);
+}
+.mobile-search-suggestion-item {
+  min-height: 44px;
+  border-radius: 12px;
 }
 :root[data-platform='android'] .titlebar-search-slot {
   min-width: 0;

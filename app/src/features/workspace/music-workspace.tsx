@@ -85,6 +85,8 @@ export function MusicWorkspace({
   const primaryPage = usePrimaryMusicPage()
   const settingsSection = settingsSections.find((item) => item.id === page.query.split('/')[0])
   const view = page.view
+  const viewRef = useRef(view)
+  viewRef.current = view
   // Horizontal tab paging is handled by the native scroll-snap pager below; the
   // old JS gesture recognizer was removed because it fought the compositor.
   const canSearchList = [
@@ -318,7 +320,7 @@ export function MusicWorkspace({
           `已导入 ${report.imported} 首音乐${report.skipped ? `，跳过 ${report.skipped} 个无法读取的文件` : ''}。`
         )
         if (report.errors.length) onError(report.errors.join('；'))
-        if (view === 'local') setRefresh((value) => value + 1)
+        if (viewRef.current === 'local') setRefresh((value) => value + 1)
         else navigate('local')
       } catch (cause) {
         reportCaughtError('app/src/features/workspace/music-workspace.tsx', cause)
@@ -328,7 +330,7 @@ export function MusicWorkspace({
         setImporting(false)
       }
     },
-    [navigate, onError, showNotice, view]
+    [navigate, onError, showNotice]
   )
 
   const { tabs: mobileTabs } = useMobileTabs()

@@ -38,6 +38,7 @@ export function useSettingsSheetSwipe(onClose: () => void, enabled: boolean) {
     let startX = 0
     let startY = 0
     let startT = 0
+    let sheetWidth = 320
     let axis: 'x' | 'y' | null = null
     let claimed = false
 
@@ -62,6 +63,7 @@ export function useSettingsSheetSwipe(onClose: () => void, enabled: boolean) {
       startX = event.clientX
       startY = event.clientY
       startT = event.timeStamp
+      sheetWidth = getSheetWidth()
       axis = null
       claimed = false
     }
@@ -88,9 +90,8 @@ export function useSettingsSheetSwipe(onClose: () => void, enabled: boolean) {
         setDrawerDragging(true)
       }
       if (axis !== 'x') return
-      const width = getSheetWidth()
       const raw = Math.min(0, event.clientX - startX)
-      const currentProgress = Math.max(0, Math.min(1, 1 + raw / width))
+      const currentProgress = Math.max(0, Math.min(1, 1 + raw / sheetWidth))
       setDrawerProgress(currentProgress)
     }
 
@@ -101,8 +102,7 @@ export function useSettingsSheetSwipe(onClose: () => void, enabled: boolean) {
       const dx = event.clientX - startX
       const dy = event.clientY - startY
       const effectiveAxis = axis ?? (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) >= 6 ? 'x' : null)
-      const width = getSheetWidth()
-      const progress = Math.max(0, Math.min(1, 1 + dx / width))
+      const progress = Math.max(0, Math.min(1, 1 + dx / sheetWidth))
       const result = resolveSwipe({
         start: { x: startX, y: startY, t: 0 },
         end: { x: event.clientX, y: event.clientY, t: dt },

@@ -46,6 +46,7 @@ function drawerModule(win) {
 function loadPager(win, state = {}) {
   const exports = {}
   const settingsRequests = []
+  const settingsDismissals = []
   const navigations = []
   const page = state.page ?? { entryKey: 0, view: 'library', query: '' }
   const drawer = drawerModule(win)
@@ -79,7 +80,7 @@ function loadPager(win, state = {}) {
     },
     '@/features/settings/shell/settings-sheet-state': {
       requestSettingsSheet: () => settingsRequests.push(Date.now()),
-      dismissSettingsSheet: () => {}
+      dismissSettingsSheet: () => settingsDismissals.push(Date.now())
     },
     '@/features/settings/shell/settings-drawer': drawer
   }
@@ -100,11 +101,14 @@ function loadPager(win, state = {}) {
       require: (name) => modules[name]
     }
   )
-  return { exports, settingsRequests, navigations }
+  return { exports, settingsRequests, settingsDismissals, navigations }
 }
 
 async function mountPager({ activeIndex = 0, visible = true, page } = {}) {
-  const dom = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true })
+  const dom = new JSDOM(
+    '<div class="app-shell"></div><div class="settings-sheet"></div><div class="settings-sheet-backdrop"></div><div id="root"></div>',
+    { pretendToBeVisual: true }
+  )
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -122,13 +126,16 @@ async function mountPager({ activeIndex = 0, visible = true, page } = {}) {
     scrolls.push(options)
     this.scrollLeft = options?.left ?? 0
   }
-  const { exports, settingsRequests, navigations } = loadPager(dom.window, { page })
+  const { exports, settingsRequests, settingsDismissals, navigations } = loadPager(dom.window, {
+    page
+  })
 
   let pager
+  let currentIndex = activeIndex
   function Probe() {
     pager = exports.TabPager({
       tabs: TABS,
-      activeIndex,
+      activeIndex: currentIndex,
       visible,
       renderTab: (id, view) => React.createElement('span', { 'data-tab': id }, view)
     })
@@ -151,14 +158,20 @@ async function mountPager({ activeIndex = 0, visible = true, page } = {}) {
       value: [touch]
     })
     scroller.dispatchEvent(event)
+    return event
   }
   return {
     scroller,
     scrolls,
     settingsRequests,
+    settingsDismissals,
     navigations,
     dom,
     fire,
+    setActiveIndex: async (nextIndex) => {
+      currentIndex = nextIndex
+      await React.act(async () => root.render(React.createElement(Probe)))
+    },
     settle: async () => {
       await React.act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 200))
@@ -192,20 +205,20 @@ test('a settled scroll navigates to the tab that is now on screen', async () => 
   }
 })
 
-test('only the current tab and its neighbours stay mounted', async () => {
-  const { scroller, dom, settle, cleanup } = await mountPager({ activeIndex: 1 })
+test('all tabs stay mounted across fast swipes without dropping distant pages', async () => {
+  const { scroller, dom, settle, cleanup } = await mountPager({ activeIndex: 0 })
   try {
     const mounted = () =>
       [...dom.window.document.querySelectorAll('[data-tab]')].map((node) =>
         node.getAttribute('data-tab')
       )
-    // The middle tab's +/-1 window covers all three pages.
+    // All three tab roots mount immediately so fast cross-tab swipes never wait on mount.
     assert.deepEqual(mounted(), ['library', 'discover', 'local'])
-    // Moving to the last tab drops the distant first page.
+    // Moving to the last tab retains every tab root in the keep-alive pager.
     scroller.scrollLeft = 640
     scroller.dispatchEvent(new scroller.ownerDocument.defaultView.Event('scroll'))
     await settle()
-    assert.deepEqual(mounted(), ['discover', 'local'])
+    assert.deepEqual(mounted(), ['library', 'discover', 'local'])
   } finally {
     await cleanup()
   }
@@ -217,7 +230,20 @@ test('each mounted slot is scoped to its own tab view', async () => {
     const scoped = [...dom.window.document.querySelectorAll('[data-scoped-view]')].map((node) =>
       node.getAttribute('data-scoped-view')
     )
-    assert.deepEqual(scoped, ['library', 'discover'])
+    assert.deepEqual(scoped, ['library', 'discover', 'local'])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('scrollend clears the fallback settle timer so navigate commits only once', async () => {
+  const { scroller, navigations, settle, cleanup } = await mountPager({ activeIndex: 0 })
+  try {
+    scroller.scrollLeft = 320
+    scroller.dispatchEvent(new scroller.ownerDocument.defaultView.Event('scroll'))
+    scroller.dispatchEvent(new scroller.ownerDocument.defaultView.Event('scrollend'))
+    await settle()
+    assert.deepEqual(navigations, [['discover', '']])
   } finally {
     await cleanup()
   }
@@ -251,22 +277,38 @@ test('a tab keeps its own query when the user swipes away and back', async () =>
 })
 
 test('a rightward drag past the first page opens the settings sheet and tracks progress', async () => {
-  const { fire, settingsRequests, dom, cleanup } = await mountPager({ activeIndex: 0 })
+  const { fire, settingsRequests, settingsDismissals, dom, cleanup } = await mountPager({
+    activeIndex: 0
+  })
   try {
     fire('touchstart', 40, 200)
     fire('touchmove', 90, 204)
-    assert.equal(settingsRequests.length, 1)
+    assert.equal(
+      settingsRequests.length,
+      1,
+      'must mount/unhide the settings sheet immediately during drag so it slides out with the finger'
+    )
     assert.equal(
       dom.window.document.documentElement.dataset.drawerDragging,
       'true',
       'dragging flag must be true during drag'
     )
+    assert.equal(
+      dom.window.document.documentElement.style.getPropertyValue('--nons-drawer-progress'),
+      '',
+      'must not write progress onto :root'
+    )
     assert.ok(
-      Number(dom.window.document.documentElement.style.getPropertyValue('--nons-drawer-progress')) >
-        0,
+      Number(
+        dom.window.document
+          .querySelector('.settings-sheet')
+          .style.getPropertyValue('--nons-drawer-progress')
+      ) > 0,
       'progress must be greater than 0'
     )
     fire('touchend', 90, 204)
+    assert.equal(settingsRequests.length, 1, 'must not issue duplicate sheet request on release')
+    assert.equal(settingsDismissals.length, 0)
     assert.equal(
       dom.window.document.documentElement.dataset.drawerDragging,
       'false',
@@ -277,13 +319,21 @@ test('a rightward drag past the first page opens the settings sheet and tracks p
   }
 })
 
-test('a short rightward nudge on the first page opens nothing', async () => {
-  const { fire, settingsRequests, cleanup } = await mountPager({ activeIndex: 0 })
+test('a short rightward nudge on the first page dismisses back to closed on release', async () => {
+  const { fire, settingsRequests, settingsDismissals, dom, cleanup } = await mountPager({
+    activeIndex: 0
+  })
   try {
     fire('touchstart', 40, 200)
     fire('touchmove', 50, 201)
     fire('touchend', 50, 201)
-    assert.equal(settingsRequests.length, 0)
+    assert.equal(settingsDismissals.length, settingsRequests.length)
+    assert.equal(
+      dom.window.document
+        .querySelector('.settings-sheet')
+        .style.getPropertyValue('--nons-drawer-progress'),
+      '0'
+    )
   } finally {
     await cleanup()
   }
@@ -321,13 +371,14 @@ test('a rightward drag while scrolling into the first page opens the settings sh
     fire('touchstart', 40, 200)
     fire('touchmove', 90, 204)
     assert.equal(scroller.scrollLeft, 0, 'scrollLeft must be settled to 0 immediately')
-    assert.equal(settingsRequests.length, 1, 'settings sheet must be requested on first swipe')
+    assert.equal(settingsRequests.length, 1, 'must unhide drawer immediately during drag')
     assert.equal(
       dom.window.document.documentElement.dataset.drawerDragging,
       'true',
       'dragging flag must be true during drag'
     )
     fire('touchend', 90, 204)
+    assert.equal(settingsRequests.length, 1)
   } finally {
     await cleanup()
   }
@@ -337,24 +388,82 @@ test('dragging drawer right and then pushing back left without releasing keeps s
   const { fire, scroller, dom, cleanup } = await mountPager({ activeIndex: 0 })
   try {
     fire('touchstart', 40, 200)
-    fire('touchmove', 140, 200) // pull out drawer
+    const pullEvent = fire('touchmove', 140, 200) // pull out drawer
+    assert.equal(
+      pullEvent.defaultPrevented,
+      true,
+      'must prevent native scroll while dragging drawer'
+    )
     assert.equal(scroller.scrollLeft, 0)
     const midProgress = Number(
-      dom.window.document.documentElement.style.getPropertyValue('--nons-drawer-progress')
+      dom.window.document
+        .querySelector('.settings-sheet')
+        .style.getPropertyValue('--nons-drawer-progress')
     )
     assert.ok(midProgress > 0.2)
 
     // Push back left without releasing finger
-    fire('touchmove', 50, 200)
+    const pushBackEvent = fire('touchmove', 50, 200)
+    assert.equal(
+      pushBackEvent.defaultPrevented,
+      true,
+      'must keep preventing native scroll when pushing back left without releasing'
+    )
     assert.equal(scroller.scrollLeft, 0, 'scrollLeft must stay 0 and not scroll towards next tab')
     const backProgress = Number(
-      dom.window.document.documentElement.style.getPropertyValue('--nons-drawer-progress')
+      dom.window.document
+        .querySelector('.settings-sheet')
+        .style.getPropertyValue('--nons-drawer-progress')
     )
     assert.ok(backProgress < midProgress, 'progress must decrease when pushed back')
     assert.equal(dom.window.document.documentElement.dataset.drawerDragging, 'true')
 
     fire('touchend', 40, 200)
     assert.equal(dom.window.document.documentElement.dataset.drawerDragging, 'false')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('tab switch animates with snappy rAF ease-out rather than browser smooth scroll', async () => {
+  const { scroller, scrolls, setActiveIndex, cleanup } = await mountPager({ activeIndex: 0 })
+  try {
+    await setActiveIndex(1)
+    assert.equal(
+      scrolls.filter((s) => s.behavior === 'smooth').length,
+      0,
+      'must not use sluggish native scrollTo({ behavior: "smooth" })'
+    )
+    await React.act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 220))
+    })
+    assert.equal(scroller.scrollLeft, 320)
+    assert.equal(scroller.style.scrollSnapType, '')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('leftward finger swipe transitions smoothly with snappy rAF animation and navigates', async () => {
+  const { scroller, scrolls, navigations, fire, cleanup } = await mountPager({ activeIndex: 0 })
+  try {
+    fire('touchstart', 240, 200)
+    const moveEv = fire('touchmove', 130, 200)
+    assert.equal(moveEv.defaultPrevented, true, 'horizontal tab drag should own gesture')
+    assert.equal(scroller.scrollLeft, 110, 'scrollLeft follows finger drag')
+
+    fire('touchend', 130, 200)
+    assert.deepEqual(navigations.at(-1), ['discover', ''])
+    assert.equal(
+      scrolls.filter((s) => s.behavior === 'smooth').length,
+      0,
+      'touch swipe snap must use rAF ease-out rather than native smooth scroll'
+    )
+    await React.act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 220))
+    })
+    assert.equal(scroller.scrollLeft, 320)
+    assert.equal(scroller.style.scrollSnapType, '')
   } finally {
     await cleanup()
   }

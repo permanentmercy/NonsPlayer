@@ -95,6 +95,18 @@ test('every touch rule stays scoped to the Android platform', () => {
   ])
 })
 
+test('mobile bottom navigation uses a floating rounded pill bar with active item highlight', () => {
+  const navStart = css.indexOf('.mobile-navigation {')
+  assert.notEqual(navStart, -1)
+  const navBlock = css.slice(navStart, navStart + 2200)
+  assert.match(navBlock, /border-radius:\s*999px/)
+  assert.match(navBlock, /box-shadow:/)
+  assert.match(navBlock, /backdrop-filter:/)
+  assert.match(navBlock, /\.mobile-navigation-item\.is-selected,/)
+  assert.match(navBlock, /background:\s*color-mix\(/)
+  assert.match(navBlock, /\.mobile-navigation-icon\s*\{/)
+})
+
 test('Android disables desktop row hover and focus-within transitions that flash on tap', () => {
   const rowStart = css.indexOf(":root[data-platform='android'] .track-row,")
   assert.notEqual(rowStart, -1)

@@ -40,9 +40,7 @@ test('detail views resolve to the tab they were opened from', () => {
   assert.equal(mobileTabOf('streaming-playlist'), 'library')
   assert.equal(mobileTabOf('accounts'), 'library')
   assert.equal(mobileTabOf('discover'), 'discover')
-  // Search is no longer a bottom tab; it is a transient page owned by the
-  // top-right button, so it must not steal the bottom bar's highlight.
-  assert.equal(mobileTabOf('search'), undefined)
+  assert.equal(mobileTabOf('search'), 'search')
   assert.equal(mobileTabOf('local'), 'local')
   assert.equal(mobileTabOf('local-playlist'), 'local')
   assert.equal(mobileTabOf('aggregate-playlist'), 'local')
@@ -66,13 +64,16 @@ test('the swipe order skips adapters that do not provide a page', () => {
   assert.deepEqual([...swipeTargets(tabs)], ['library', 'local'])
 })
 
-test('an adapter without a library page keeps local reachable', () => {
+test('an adapter without a library page keeps search and local reachable', () => {
   const { useMobileTabs } = load({
     statuses: [{ enabled: true, descriptor: { source: 'x', capabilities: [] } }],
     current: 'x'
   })
   const { tabs, active } = useMobileTabs()
-  assert.deepEqual([...tabs.filter((tab) => tab.supported).map((tab) => tab.id)], ['local'])
+  assert.deepEqual(
+    [...tabs.filter((tab) => tab.supported).map((tab) => tab.id)],
+    ['search', 'local']
+  )
   assert.equal(active, 'library')
 })
 
@@ -95,5 +96,5 @@ test('a non-tab page keeps the previous tab highlighted', () => {
   // settings and queue resolve to no tab and therefore must not clear the highlight.
   const tabs = useMobileTabs()
   assert.equal(tabs.active, 'local')
-  assert.equal(useMobileTabs().tabs.length, 3)
+  assert.equal(useMobileTabs().tabs.length, 4)
 })

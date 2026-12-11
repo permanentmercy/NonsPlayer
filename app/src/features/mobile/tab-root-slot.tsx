@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { memo, Suspense, lazy, useEffect } from 'react'
 import { isAndroid } from '@/lib/platform'
 import { supportsMusicPage } from '@/features/music/source-capabilities'
 import { sourceLabel } from '@/features/music/source-label'
@@ -10,12 +10,27 @@ import { useMusicSources } from '@/features/music/use-music-sources'
 import { AggregateSection } from '@/features/aggregate/aggregate-page'
 import { isTauri } from '@tauri-apps/api/core'
 
-const LocalPage = lazy(() => import('@/features/local/local-page'))
-const Discovery = lazy(() => import('@/features/discovery/discovery'))
-const MobileMusicLibrary = lazy(
-  () => import('@/features/library/music-library/mobile-music-library')
-)
-const MusicLibrary = lazy(() => import('@/features/library/music-library/music-library'))
+const loadLocalPage = () => import('@/features/local/local-page')
+const loadDiscovery = () => import('@/features/discovery/discovery')
+const loadSearchPage = () => import('@/features/search/search-page')
+const loadMobileMusicLibrary = () => import('@/features/library/music-library/mobile-music-library')
+const loadMusicLibrary = () => import('@/features/library/music-library/music-library')
+
+const LocalPage = lazy(loadLocalPage)
+const Discovery = lazy(loadDiscovery)
+const SearchPage = lazy(loadSearchPage)
+const MobileMusicLibrary = lazy(loadMobileMusicLibrary)
+const MusicLibrary = lazy(loadMusicLibrary)
+
+let preloaded = false
+function preloadMobileTabRoots() {
+  if (preloaded) return
+  preloaded = true
+  void loadMobileMusicLibrary().catch(() => {})
+  void loadDiscovery().catch(() => {})
+  void loadSearchPage().catch(() => {})
+  void loadLocalPage().catch(() => {})
+}
 
 /**
  * One tab root inside the scroll-snap pager.
@@ -27,7 +42,7 @@ const MusicLibrary = lazy(() => import('@/features/library/music-library/music-l
  * branch to render. Navigation still goes to the real global history, so tapping
  * a collection pushes a detail page and the pager steps aside.
  */
-export function TabRootSlot({
+export const TabRootSlot = memo(function TabRootSlot({
   v,
   onError,
   onNotice,
@@ -42,6 +57,9 @@ export function TabRootSlot({
   importing: boolean
   onImport: () => void
 }) {
+  useEffect(() => {
+    if (isAndroid()) preloadMobileTabRoots()
+  }, [])
   const { page, navigate } = useMusicNavigation()
   const sources = useMusicSources()
   const currentSource = sources.preferences?.current
@@ -57,6 +75,14 @@ export function TabRootSlot({
           onError={onError}
           onNotice={onNotice}
         />
+      </Suspense>
+    )
+  }
+
+  if (v === 'search') {
+    return (
+      <Suspense fallback={<MusicPageSkeleton view="search" title={page.query} />}>
+        <SearchPage key="mobile-search" onError={onError} onNotice={onNotice} />
       </Suspense>
     )
   }
@@ -142,4 +168,4 @@ export function TabRootSlot({
       )}
     </Suspense>
   )
-}
+})

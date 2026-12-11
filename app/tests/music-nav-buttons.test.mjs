@@ -5,11 +5,17 @@ import { runInNewContext } from './helpers/diagnostic-vm.mjs'
 import { test } from 'node:test'
 import ts from 'typescript'
 
-function harness({ statuses = [], current, page = { view: 'library' } } = {}) {
+function harness({ statuses = [], current, page = { view: 'library' }, mobile = false } = {}) {
   const navigated = []
   const jsx = (type, props) => ({ type, props })
   const modules = {
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'lucide-react': {
+      Compass: 'compass',
+      HardDrive: 'hard-drive',
+      Library: 'library',
+      Search: 'search'
+    },
     '@/components/ui/button': { Button: 'button' },
     cn: { cn: (...values) => values.filter(Boolean).join(' ') },
     '@/features/music/source-capabilities': sourceCapabilities,
@@ -31,7 +37,7 @@ function harness({ statuses = [], current, page = { view: 'library' } } = {}) {
     ).outputText,
     { exports, require: (name) => modules[name] }
   )
-  return { buttons: exports.MusicNavButtons(), navigated }
+  return { buttons: exports.MusicNavButtons({ mobile }), navigated }
 }
 
 const source = (capabilities) => ({
@@ -82,4 +88,26 @@ test('navigates to the matching music view', () => {
   const { buttons, navigated } = harness()
   buttons.forEach((button) => button.props.onClick())
   assert.deepEqual(navigated, ['library', 'discover', 'local'])
+})
+
+test('mobile mode renders 4 tabs with icon + label vertically and marks the active search tab', () => {
+  const { buttons } = harness({
+    statuses: [source(['userLibrary', 'discover'])],
+    current: 'netease',
+    page: { view: 'search' },
+    mobile: true
+  })
+  assert.equal(buttons.length, 4)
+  const [library, discover, searchBtn, local] = buttons
+  assert.match(library.props.className, /\bmobile-navigation-item\b/)
+  assert.doesNotMatch(library.props.className, /\bis-selected\b/)
+  assert.doesNotMatch(discover.props.className, /\bis-selected\b/)
+  assert.match(searchBtn.props.className, /\bis-selected\b/)
+  assert.equal(searchBtn.props['aria-current'], 'page')
+  const [icon, label] = searchBtn.props.children.props.children
+  assert.equal(icon.type, 'search')
+  assert.equal(icon.props.className, 'mobile-navigation-icon')
+  assert.equal(label.props.className, 'mobile-navigation-label')
+  assert.equal(label.props.children, '搜索')
+  assert.doesNotMatch(local.props.className, /\bis-selected\b/)
 })

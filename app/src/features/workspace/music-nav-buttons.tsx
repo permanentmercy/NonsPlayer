@@ -1,8 +1,16 @@
 import { Button } from '@/components/ui/button'
+import { Compass, HardDrive, Library, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { supportsMusicPage } from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { useMusicNavigation, type MusicView } from './music-navigation'
+
+const mobileIcons = {
+  library: Library,
+  discover: Compass,
+  search: Search,
+  local: HardDrive
+} as const
 
 const desktopPages = [
   ['library', '音乐库'],
@@ -10,11 +18,10 @@ const desktopPages = [
   ['local', '本地']
 ] as const
 
-// Search has no bottom-bar entry on mobile: the top-right button in the Android
-// titlebar owns it. Desktop keeps the old shared navigation.
 const mobilePages = [
   ['library', '音乐库'],
   ['discover', '发现'],
+  ['search', '搜索'],
   ['local', '本地']
 ] as const
 
@@ -38,8 +45,11 @@ export function MusicNavButtons({ mobile = false }: { mobile?: boolean } = {}) {
   const pages = mobile ? mobilePages : desktopPages
   return pages.map(([view, label]) => {
     const supported =
-      view === 'local' || supportsMusicPage(current?.descriptor, view as 'library' | 'discover')
+      view === 'local' ||
+      view === 'search' ||
+      supportsMusicPage(current?.descriptor, view as 'library' | 'discover')
     const selected = isSelected(view, page.view, mobile)
+    const Icon = mobileIcons[view]
     return (
       <Button
         key={view}
@@ -49,12 +59,20 @@ export function MusicNavButtons({ mobile = false }: { mobile?: boolean } = {}) {
         className={cn(
           'cursor-pointer',
           mobile && 'mobile-navigation-item',
-          selected && 'text-[var(--music-accent)] hover:text-[var(--music-accent)]'
+          mobile && selected && 'is-selected',
+          !mobile && selected && 'text-[var(--music-accent)] hover:text-[var(--music-accent)]'
         )}
         aria-current={selected ? 'page' : undefined}
         onClick={() => navigate(view)}
       >
-        {label}
+        {mobile ? (
+          <>
+            <Icon className="mobile-navigation-icon" aria-hidden="true" />
+            <span className="mobile-navigation-label">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </Button>
     )
   })

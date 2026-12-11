@@ -40,8 +40,7 @@
   overflow: clip;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  /* Each slot owns a compositor layer, so scrolling between pages never repaints
-     the page content itself. */
+  /* Each slot owns layout/paint containment so off-screen slots never invalidate siblings. */
   contain: layout paint;
 }
 /* android.css sets pan-y on #music-content descendants. That would strip the

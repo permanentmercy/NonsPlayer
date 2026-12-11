@@ -160,8 +160,9 @@ export function SettingsDialog({
     handledDismiss.current = sheetDismiss
     setOpen(false)
   }, [sheetDismiss])
+  const isMobileSheet = Boolean(onOpenPage)
   useEffect(() => {
-    if (!onOpenPage) return
+    if (!isMobileSheet) return
     if (open) {
       if (!isDrawerDragging?.()) {
         setDrawerProgress?.(1)
@@ -171,27 +172,28 @@ export function SettingsDialog({
         setDrawerProgress?.(0)
       }
     }
-  }, [open, onOpenPage])
+  }, [open, isMobileSheet])
   useEffect(() => {
-    if (!onOpenPage) return
+    if (!isMobileSheet) return
     return () => {
       resetDrawer?.()
     }
-  }, [onOpenPage])
+  }, [isMobileSheet])
   useEffect(() => {
-    if (!open || !onOpenPage) return
+    if (!open || !isMobileSheet) return
     const close = (event: Event) => {
       event.preventDefault()
       setOpen(false)
     }
     window.addEventListener('nons-android-back', close)
     return () => window.removeEventListener('nons-android-back', close)
-  }, [open, onOpenPage])
+  }, [open, isMobileSheet])
 
   if (onOpenPage)
     return (
       <Sheet
         open={open}
+        modal
         onOpenChange={(next) => {
           setOpen(next)
           if (!next && !isDrawerDragging()) {

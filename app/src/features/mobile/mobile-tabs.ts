@@ -3,7 +3,7 @@ import { supportsMusicPage } from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { useMusicNavigation, type MusicView } from '@/features/workspace/music-navigation'
 
-export type MobileTabId = 'library' | 'discover' | 'local'
+export type MobileTabId = 'library' | 'discover' | 'search' | 'local'
 
 export interface MobileTab {
   id: MobileTabId
@@ -11,10 +11,10 @@ export interface MobileTab {
   supported: boolean
 }
 
-/** Bottom-bar order. Search is intentionally absent: the top-right button owns it. */
 export const mobileTabOrder: readonly { id: MobileTabId; label: string; view: MusicView }[] = [
   { id: 'library', label: '音乐库', view: 'library' },
   { id: 'discover', label: '发现', view: 'discover' },
+  { id: 'search', label: '搜索', view: 'search' },
   { id: 'local', label: '本地', view: 'local' }
 ] as const
 
@@ -23,8 +23,6 @@ export const mobileTabOrder: readonly { id: MobileTabId; label: string; view: Mu
  * opened from, which is what makes "back to the tab root" possible.
  */
 export function mobileTabOf(view: MusicView): MobileTabId | undefined {
-  // Search is no longer a tab: it is a transient page reached from the top-right
-  // button, so it must not steal the bottom bar's highlight.
   if (view === 'local' || view.startsWith('local-') || view === 'aggregate-playlist') return 'local'
   if (
     view === 'library' ||
@@ -36,6 +34,7 @@ export function mobileTabOf(view: MusicView): MobileTabId | undefined {
   )
     return 'library'
   if (view === 'discover') return 'discover'
+  if (view === 'search') return 'search'
   return undefined
 }
 
@@ -46,7 +45,9 @@ export function useMobileTabs(): { tabs: MobileTab[]; active: MobileTabId } {
     (item) => item.descriptor.source === sources.preferences?.current && item.enabled
   )
   const supported = (id: MobileTabId) =>
-    id === 'local' || supportsMusicPage(current?.descriptor, id as 'library' | 'discover')
+    id === 'local' ||
+    id === 'search' ||
+    supportsMusicPage(current?.descriptor, id as 'library' | 'discover')
   // Settings and the queue are not tabs; they keep whichever tab is on screen so the
   // bottom bar stays highlighted and back returns to where the user came from.
   const lastTab = useRef<MobileTabId>('library')
@@ -65,5 +66,5 @@ export function swipeTargets(tabs: MobileTab[]): MobileTabId[] {
 
 /** Views that render a tab root and may therefore be swiped between. */
 export function isTabRootView(view: MusicView) {
-  return view === 'library' || view === 'discover' || view === 'local'
+  return view === 'library' || view === 'discover' || view === 'search' || view === 'local'
 }
