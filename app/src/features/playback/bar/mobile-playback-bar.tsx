@@ -1,11 +1,13 @@
 import { Pause, Play } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
-import type { CSSProperties } from 'react'
 import { nativeCall, statusLabels, usePlayer, useProgress } from '@/lib/player'
 import { ActionButton } from '@/components/music/action-button'
 import { Cover } from '@/components/music/cover'
 import { trackDisplayTitle } from '@/components/music/track-title'
 import { PlaybackNotice, type PlaybackNoticeMessage } from '@/features/playback/bar/playback-notice'
+
+const RING_RADIUS = 17
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 function QueueIcon() {
   return (
@@ -26,6 +28,46 @@ function QueueIcon() {
   )
 }
 
+function MobilePlaybackToggle({
+  playing,
+  disabled,
+  onToggle
+}: {
+  playing: boolean
+  disabled: boolean
+  onToggle: () => void
+}) {
+  const progress = useProgress()
+  const ratio = progress.durationMs > 0 ? Math.min(1, progress.positionMs / progress.durationMs) : 0
+  const dashOffset = RING_CIRCUMFERENCE * (1 - ratio)
+  return (
+    <button
+      type="button"
+      className="mobile-playback-toggle"
+      aria-label={playing ? '暂停' : '播放'}
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      <svg className="mobile-playback-progress" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r={RING_RADIUS} className="mobile-playback-progress-track" />
+        <circle
+          cx="18"
+          cy="18"
+          r={RING_RADIUS}
+          className="mobile-playback-progress-value"
+          strokeDasharray={RING_CIRCUMFERENCE}
+          strokeDashoffset={dashOffset}
+        />
+      </svg>
+      {playing ? (
+        <Pause className="size-4 fill-current" aria-hidden="true" />
+      ) : (
+        <Play className="size-4 fill-current" aria-hidden="true" />
+      )}
+    </button>
+  )
+}
+
 export function MobilePlaybackBar({
   onLyrics,
   onQueue,
@@ -38,10 +80,8 @@ export function MobilePlaybackBar({
   onError: (error: unknown) => void
 }) {
   const state = usePlayer('actualQuality', 'index', 'queue', 'status')
-  const progress = useProgress()
   const track = state.index === null ? undefined : state.queue[state.index]
   const playing = ['playing', 'buffering', 'loading'].includes(state.status)
-  const ratio = progress.durationMs > 0 ? Math.min(1, progress.positionMs / progress.durationMs) : 0
   const title = track ? trackDisplayTitle(track) : '选择一首音乐'
   const label = track ? `${title} - ${track.artist}` : title
   const action = (value: string) =>
@@ -69,20 +109,11 @@ export function MobilePlaybackBar({
             {track && <span className="mobile-playback-artist"> - {track.artist}</span>}
           </span>
         </button>
-        <button
-          type="button"
-          className="mobile-playback-toggle"
-          style={{ '--playback-progress': `${ratio * 100}%` } as CSSProperties}
-          aria-label={playing ? '暂停' : '播放'}
+        <MobilePlaybackToggle
+          playing={playing}
           disabled={!track || !isTauri()}
-          onClick={() => action('toggle')}
-        >
-          {playing ? (
-            <Pause className="size-4 fill-current" aria-hidden="true" />
-          ) : (
-            <Play className="size-4 fill-current" aria-hidden="true" />
-          )}
-        </button>
+          onToggle={() => action('toggle')}
+        />
         <ActionButton
           variant="ghost"
           className="mobile-playback-queue"
