@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { useCoverImageSource } from '@/components/music/use-cover-source'
 import { useLyricsSettings } from '@/features/lyrics/use-lyrics-settings'
+import { isAndroid } from '@/lib/platform'
 
 export function AlbumBackground({
   cover,
@@ -61,8 +62,8 @@ export function AlbumBackground({
         if (disposed || !host.current || (!activeRef.current && !retainWhenInactive)) return
         background = BackgroundRender.new(MeshGradientRenderer)
         background.pause()
-        background.setFPS(30)
-        background.setRenderScale(0.5)
+        background.setFPS(isAndroid() ? 24 : 30)
+        background.setRenderScale(isAndroid() ? 0.35 : 0.5)
         const element = background.getElement()
         element.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;'
         host.current.appendChild(element)
@@ -116,7 +117,12 @@ export function AlbumBackground({
             setLoadedImage(undefined)
             onError()
           }}
-          className="absolute size-full scale-125 object-cover opacity-70 blur-3xl"
+          className={
+            ready
+              ? 'absolute size-full object-cover opacity-0'
+              : 'absolute size-full scale-125 object-cover opacity-70 blur-2xl'
+          }
+          style={ready ? { visibility: 'hidden' } : undefined}
         />
       )}
       <div ref={host} className="album-background-canvas absolute inset-0" data-ready={ready} />
