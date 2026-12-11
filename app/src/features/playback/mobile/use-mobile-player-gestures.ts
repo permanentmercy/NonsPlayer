@@ -72,8 +72,25 @@ export function useMobilePlayerGestures({
     const element = node
     let active: GestureState | null = null
     let y = 0
+    let frame: number | null = null
+    let pendingTransform = ''
+    let pendingOpacity: string | null = null
+
+    const cancelFrame = () => {
+      if (frame !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frame)
+      }
+      frame = null
+    }
+
+    const flushStyle = () => {
+      frame = null
+      element.style.transform = pendingTransform
+      if (pendingOpacity !== null) element.style.opacity = pendingOpacity
+    }
 
     const reset = () => {
+      cancelFrame()
       element.style.transition =
         'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease'
       element.style.transform = ''
@@ -107,11 +124,17 @@ export function useMobilePlayerGestures({
       if (active.axis === 'y') {
         // Only downward travel moves the sheet; upward is clamped so it cannot fly off.
         y = Math.max(0, dy)
-        element.style.transform = `translate3d(0,${y}px,0)`
-        element.style.opacity = String(Math.max(0.4, 1 - y / 900))
+        pendingTransform = `translate3d(0,${y}px,0)`
+        pendingOpacity = String(Math.max(0.4, 1 - y / 900))
       } else {
         const offset = Math.max(-120, Math.min(120, dx))
-        element.style.transform = `translate3d(${offset * 0.35}px,0,0)`
+        pendingTransform = `translate3d(${offset * 0.35}px,0,0)`
+        pendingOpacity = null
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        if (frame === null) frame = requestAnimationFrame(flushStyle)
+      } else {
+        flushStyle()
       }
     }
 
@@ -125,13 +148,18 @@ export function useMobilePlayerGestures({
       if (state.axis === 'y') {
         const velocity = Math.max(0, dy) / elapsed
         if (y >= dismissDistance || velocity >= dismissVelocity) {
+          cancelFrame()
           element.style.transition = 'transform 180ms ease-in, opacity 180ms ease-in'
           element.style.transform = 'translate3d(0,100%,0)'
           element.style.opacity = '0'
           // Let the closing animation read before React unmounts the surface.
           window.setTimeout(() => {
-            reset()
             stateRef.current.onClose()
+            if (typeof window.requestAnimationFrame === 'function') {
+              window.requestAnimationFrame(() => reset())
+            } else {
+              reset()
+            }
           }, 170)
           y = 0
           return

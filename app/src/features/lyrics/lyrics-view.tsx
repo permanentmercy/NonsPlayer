@@ -167,7 +167,7 @@ export default function LyricsView({
   const [error, setError] = useState<string>()
   const playbackError = error
   const mv = useLocalMv(track?.key, setError)
-  const mvActive = !mobile && mv.mode === 'mv' && !!mv.selection?.url
+  const mvActive = mv.mode === 'mv' && !!mv.selection?.url
   const showMv = mvActive && (open || !hidden)
   const [showTranslation, setShowTranslation] = useState(true)
   const [showPronunciation, setShowPronunciation] = useState(true)
@@ -559,6 +559,54 @@ export default function LyricsView({
       retainWhenInactive
     />
   )
+  const mvStageNode =
+    showMv && mv.selection ? (
+      <LocalMvStage
+        key={mv.selection.url}
+        source={mv.selection.url}
+        active={isPresent}
+        offsetMs={mv.selection?.offsetMs ?? 0}
+        onError={(cause) => setError(errorText(cause))}
+      />
+    ) : undefined
+  const mvPanelNode = track ? (
+    <MvPanel
+      trackKey={track.key}
+      defaultQuery={[track.title, track.artist].filter(Boolean).join(' ')}
+      selection={mv.selection}
+      linked={mv.linked}
+      busy={mv.busy}
+      onError={setError}
+      onChoose={() => void mv.choose()}
+      onApply={() => {
+        void mv.apply().then((applied) => {
+          if (applied) setPanelPage('lyrics')
+        })
+      }}
+      onBind={(source, id, title) => {
+        return mv.bindRemote(source, id, title).then((applied) => {
+          if (applied) setPanelPage('lyrics')
+          return applied
+        })
+      }}
+      onCancel={() => setPanelPage('lyrics')}
+    />
+  ) : undefined
+  const mvAlignmentNode = mvActive ? (
+    <MvAlignmentPopover
+      offsetMs={mv.selection?.offsetMs ?? 0}
+      onChange={(value) => void mv.setOffset(value)}
+    />
+  ) : undefined
+  const mvLyricCardNode =
+    mvActive && showMvLyrics ? (
+      <MvLyricCard
+        lines={lines}
+        offsetMs={offsetMs}
+        showTranslation={showTranslation && hasTranslation}
+        showPronunciation={showPronunciation && hasPronunciation}
+      />
+    ) : undefined
   return (
     <motion.section
       className="nons-lyrics now-playing absolute inset-0 z-[5] flex flex-col pt-12"
@@ -599,18 +647,24 @@ export default function LyricsView({
           onError={(cause) => setError(errorText(cause))}
           renderLyrics={renderLyrics}
           lyricControls={lyricControls}
+          mvActive={mvActive}
+          mvOpen={mvPage}
+          mvLinked={mv.linked}
+          mvBusy={mv.busy}
+          onMvMenuOpen={() => void mv.refreshBinding()}
+          onUnlinkMv={() => void mv.unlink()}
+          onToggleMv={() => void activateMv()}
+          onCloseMvPanel={() => setPanelPage('lyrics')}
+          mvStage={mvStageNode}
+          mvPanel={mvPanelNode}
+          mvAlignment={mvAlignmentNode}
+          showMvLyrics={showMvLyrics}
+          onToggleMvLyrics={() => setShowMvLyrics((value) => !value)}
+          mvLyricCard={mvLyricCardNode}
         />
       ) : (
         <>
-          {showMv && mv.selection && (
-            <LocalMvStage
-              key={mv.selection.url}
-              source={mv.selection.url}
-              active={isPresent}
-              offsetMs={mv.selection?.offsetMs ?? 0}
-              onError={(cause) => setError(errorText(cause))}
-            />
-          )}
+          {mvStageNode}
           <div
             className="now-playing-content"
             data-mv-active={mvActive}
@@ -742,29 +796,7 @@ export default function LyricsView({
                         },
                         {
                           value: 'mv',
-                          content: (
-                            <MvPanel
-                              trackKey={track.key}
-                              defaultQuery={[track.title, track.artist].filter(Boolean).join(' ')}
-                              selection={mv.selection}
-                              linked={mv.linked}
-                              busy={mv.busy}
-                              onError={setError}
-                              onChoose={() => void mv.choose()}
-                              onApply={() => {
-                                void mv.apply().then((applied) => {
-                                  if (applied) setPanelPage('lyrics')
-                                })
-                              }}
-                              onBind={(source, id, title) => {
-                                return mv.bindRemote(source, id, title).then((applied) => {
-                                  if (applied) setPanelPage('lyrics')
-                                  return applied
-                                })
-                              }}
-                              onCancel={() => setPanelPage('lyrics')}
-                            />
-                          )
+                          content: mvPanelNode
                         },
                         ...pluginPanelPages.map((page) => ({
                           value: `plugin:${page.pluginId}:${page.viewId}`,
@@ -787,12 +819,7 @@ export default function LyricsView({
           </div>
           <div className="fullscreen-display-controls" data-mode={mvActive ? 'mv' : 'lyrics'}>
             {!mvActive && panelPage === 'lyrics' && lyricControls}
-            {mvActive && (
-              <MvAlignmentPopover
-                offsetMs={mv.selection?.offsetMs ?? 0}
-                onChange={(value) => void mv.setOffset(value)}
-              />
-            )}
+            {mvAlignmentNode}
             {mvActive && (
               <ActionButton
                 variant="ghost"
@@ -838,14 +865,7 @@ export default function LyricsView({
               onChange={(value) => void saveOffset(value)}
             />
           )}
-          {mvActive && showMvLyrics && (
-            <MvLyricCard
-              lines={lines}
-              offsetMs={offsetMs}
-              showTranslation={showTranslation && hasTranslation}
-              showPronunciation={showPronunciation && hasPronunciation}
-            />
-          )}
+          {mvLyricCardNode}
           <FullscreenPlaybackBar
             onQueuePanel={() => {
               setPanelHidden(false)

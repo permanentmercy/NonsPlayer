@@ -23,9 +23,15 @@ function harness() {
       useEffect() {}
     },
     './use-mobile-player-gestures': { useMobilePlayerGestures() {} },
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     '@tauri-apps/api/core': { isTauri: () => true },
-    'lucide-react': {},
+    'lucide-react': {
+      Captions: 'captions',
+      ChevronDown: 'chevron-down',
+      Clapperboard: 'clapperboard',
+      MessageSquareText: 'message-square-text'
+    },
+    '@/components/ui/spinner': { Spinner: 'spinner' },
     '@/components/music/action-button': { ActionButton: 'button' },
     '@/components/music/cover': { Cover: 'cover' },
     '@/components/music/music-links': { TrackArtists: 'artists' },
@@ -73,7 +79,7 @@ function harness() {
     get rendered() {
       return rendered
     },
-    render: () =>
+    render: (extra = {}) =>
       exports.MobileFullscreenPlayer({
         track,
         present: true,
@@ -87,7 +93,8 @@ function harness() {
         renderLyrics() {
           rendered++
           return 'lyrics'
-        }
+        },
+        ...extra
       })
   }
 }
@@ -161,4 +168,57 @@ test('lyrics header down arrow closes the fullscreen player instead of switching
   find(app.render(), (node) => node.props?.['aria-label'] === '返回音乐').props.onClick()
   assert.equal(app.closed, 1)
   assert.equal(app.render().props['data-mobile-view'], 'lyrics')
+})
+
+test('mobile fullscreen player exposes MV toggle, panel overlay, video stage and unlink action', () => {
+  const app = harness()
+  let toggled = 0
+  let unlinked = 0
+  const stageNode = { type: 'mv-stage-node', props: {} }
+  const panelNode = { type: 'mv-panel-node', props: {} }
+  const lyricCardNode = { type: 'mv-lyric-card-node', props: {} }
+  const alignmentNode = { type: 'mv-alignment-node', props: {} }
+
+  const idleTree = app.render({
+    onToggleMv: () => {
+      toggled++
+    },
+    mvLinked: true,
+    onUnlinkMv: () => {
+      unlinked++
+    }
+  })
+  const toggleBtn = find(idleTree, (node) => node.props?.['aria-label'] === '打开本地 MV')
+  assert.ok(toggleBtn, 'must render MV toggle button on mobile')
+  toggleBtn.props.onClick()
+  assert.equal(toggled, 1)
+  const menu = find(idleTree, (node) => node.type === 'menu')
+  assert.equal(menu.props.mvLinked, true)
+  menu.props.onUnlinkMv()
+  assert.equal(unlinked, 1)
+
+  const selectTree = app.render({
+    onToggleMv: () => {},
+    mvOpen: true,
+    mvPanel: panelNode
+  })
+  assert.equal(selectTree.props['data-mv-open'], 'true')
+  const overlay = find(selectTree, (node) => node.props?.className === 'mobile-mv-panel-overlay')
+  assert.ok(overlay)
+  assert.equal(overlay.props['data-swipe-ignore'], true)
+
+  const activeTree = app.render({
+    onToggleMv: () => {},
+    mvActive: true,
+    mvStage: stageNode,
+    mvLyricCard: lyricCardNode,
+    mvAlignment: alignmentNode,
+    showMvLyrics: true,
+    onToggleMvLyrics: () => {}
+  })
+  assert.equal(activeTree.props['data-mv-active'], 'true')
+  assert.ok(find(activeTree, (node) => node.type === 'mv-stage-node'))
+  assert.ok(find(activeTree, (node) => node.type === 'mv-lyric-card-node'))
+  assert.ok(find(activeTree, (node) => node.type === 'mv-alignment-node'))
+  assert.ok(find(activeTree, (node) => node.props?.['aria-label'] === '返回歌词'))
 })
