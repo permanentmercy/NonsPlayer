@@ -4,6 +4,37 @@
 
 ## [Unreleased]
 
+## [1.12.8] - 2026-12-10
+
+![NonsPlayer v1.12.8 歌单操作与随机播放修复头图](https://raw.githubusercontent.com/Miaoyww/Nons/v1.12.8/docs/release-assets/header.png)
+
+NonsPlayer 1.12.8 歌单操作与随机播放修复。本次 Release 提供 **Windows x64、Linux x64、Android ARM64** 构建附件：Windows 提供 MSI、EXE 安装包与免安装便携 ZIP，Linux 提供 AppImage 与 deb，Android 提供 ARM64 试用 APK。
+
+### 音乐库与播放
+
+- 随机播放开启时，歌单、专辑和歌手页面的“播放”按钮从随机歌曲开始，并保持后续随机顺序。
+- 普通歌单详情恢复“从歌单移除”操作，支持单曲右键移除和批量移除；仅对自己创建且支持歌单编辑的来源显示。
+
+### 稳定性修复
+
+- 修复 QQ 音乐搜索持续被上游限流后显示为来源不可用的问题；搜索与歌词改用移动端接口，限流时提示稍后重试。
+
+### 安装与使用提示
+
+- Windows x64 安装版可通过内置更新获取新版；便携版请完整解压 `Nons_1.12.8_windows_x64_portable.zip` 后运行 `Nons.exe`，并保留 `data/` 目录。系统需已有 Microsoft Edge WebView2 Runtime。
+- Linux x64 提供 AppImage 与 deb；Android 提供 ARM64 试用 APK。
+
+### 已知限制与发布验收
+
+- 本次未提供 macOS 构建；macOS 安装与基本播放尚未完成验收。Android 仍为 ARM64 试用版，正式移动端发布待后续完成。
+- 随机播放起点、普通歌单移除与 QQ 音乐搜索修复仍需使用发布构建结合真实账号、歌单和网络环境验证；自动化测试不替代这些验收。
+
+## [1.12.7] - 2026-12-09
+
+![NonsPlayer v1.12.7 在线直连播放与稳定性修复头图](https://raw.githubusercontent.com/Miaoyww/Nons/v1.12.7/docs/release-assets/header.png)
+
+NonsPlayer 1.12.7 在线直连播放与稳定性修复。本次 Release 提供 **Windows x64、Linux x64、Android ARM64** 构建附件：Windows 提供 MSI、EXE 安装包与免安装便携 ZIP，Linux 提供 AppImage 与 deb，Android 提供 ARM64 试用 APK。
+
 ### 本地音乐与播放
 
 - 桌面在线播放改为由原生解码器直接连接音源，按解码器实际请求的范围读取，不再经本地 HTTP 中转，也不再主动切成 128 KiB 首段和 1 MiB 续段。此前部分音源在续段时忽略 Range，导致播放反复断流重连，需要频繁缓冲。
@@ -15,6 +46,16 @@
 ### 诊断日志
 
 - 补全播放、设备切换、桌面歌词、下载、歌单和界面回退路径的错误日志，便于从本机日志定位故障。
+
+### 安装与使用提示
+
+- Windows x64 安装版可通过内置更新获取新版；便携版请完整解压 `Nons_1.12.7_windows_x64_portable.zip` 后运行 `Nons.exe`，并保留 `data/` 目录。系统需已有 Microsoft Edge WebView2 Runtime。
+- Linux x64 提供 AppImage 与 deb；Android 提供 ARM64 试用 APK。
+
+### 已知限制与发布验收
+
+- 本次未提供 macOS 构建；macOS 安装与基本播放尚未完成验收。Android 仍为 ARM64 试用版，正式移动端发布待后续完成。
+- 桌面在线播放直连音源、Linux 桌面歌词锁定恢复与异常日志仍需使用发布构建结合真实环境验证；自动化测试不替代这些验收。
 
 ## [1.12.6] - 2026-12-06
 
