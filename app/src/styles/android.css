@@ -488,6 +488,26 @@
 .track-list[data-mobile='true'] .track-row td:first-child {
   padding-left: 12px;
 }
+:root[data-platform='android'] .track-row,
+:root[data-platform='android'] .track-row td {
+  transition: none;
+}
+:root[data-platform='android'] .track-row:hover,
+:root[data-platform='android'] .track-row:focus-within {
+  z-index: auto;
+  box-shadow: none;
+}
+:root[data-platform='android'] .track-row:not([data-current='true']):hover td,
+:root[data-platform='android'] .track-row:not([data-current='true']):focus-within td {
+  background: transparent;
+}
+:root[data-platform='android'] .track-row:not([data-current='true']):hover .track-title,
+:root[data-platform='android'] .track-row:not([data-current='true']):focus-within .track-title {
+  color: inherit;
+}
+:root[data-platform='android'] .track-row:not([data-current='true']):active td {
+  background: color-mix(in oklch, var(--foreground) 5%, transparent);
+}
 :root[data-platform='android'] .queue-page-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

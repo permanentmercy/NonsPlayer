@@ -94,3 +94,12 @@ test('every touch rule stays scoped to the Android platform', () => {
     '.android-titlebar-actions button {'
   ])
 })
+
+test('Android disables desktop row hover and focus-within transitions that flash on tap', () => {
+  const rowStart = css.indexOf(":root[data-platform='android'] .track-row,")
+  assert.notEqual(rowStart, -1)
+  const rowBlock = css.slice(rowStart, rowStart + 900)
+  assert.match(rowBlock, /transition:\s*none/)
+  assert.match(rowBlock, /box-shadow:\s*none/)
+  assert.match(rowBlock, /:not\(\[data-current='true'\]\):hover td/)
+})

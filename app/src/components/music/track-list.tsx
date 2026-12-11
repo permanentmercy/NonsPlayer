@@ -45,6 +45,8 @@ import { playTrackOnDoubleClick } from '@/features/playback/track/track-double-c
 
 type SortKey = 'default' | 'title' | 'artist' | 'album' | 'duration'
 
+const EMPTY_EXTRA_COLUMNS: NonNullable<Props['extraColumns']> = []
+
 function SortHeader({
   label,
   active,
@@ -135,7 +137,7 @@ export const TrackList = memo(function TrackList({
   onRemove,
   removeLabel,
   canRemove,
-  extraColumns = [],
+  extraColumns = EMPTY_EXTRA_COLUMNS,
   selection,
   sortable = false,
   searchable = false,
@@ -270,9 +272,19 @@ export const TrackList = memo(function TrackList({
     getItemKey,
     measureElement: (element) => element.getBoundingClientRect().height + 4
   })
+  const measureRow = useCallback(
+    (node: HTMLTableRowElement | null) => {
+      if (!node) return
+      if (mobile && node.dataset.measuredMode === cardMode) return
+      node.dataset.measuredMode = cardMode
+      virtualizer.measureElement(node)
+    },
+    [mobile, cardMode, virtualizer]
+  )
   useLayoutEffect(() => {
     virtualizer.measure()
     body.current?.querySelectorAll<HTMLTableRowElement>('tr[data-index]').forEach((row) => {
+      row.dataset.measuredMode = cardMode
       virtualizer.measureElement(row)
     })
   }, [cardMode, virtualizer])
@@ -280,10 +292,12 @@ export const TrackList = memo(function TrackList({
     const element = body.current
     const parent = element && scrollParent(element.closest<HTMLElement>('.track-table-container')!)
     if (!element || !parent) return
-    const measure = () =>
-      setScrollMargin(
+    const measure = () => {
+      const next = Math.round(
         element.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop
       )
+      setScrollMargin((prev) => (Math.abs(prev - next) >= 1 ? next : prev))
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(parent)
@@ -335,24 +349,31 @@ export const TrackList = memo(function TrackList({
   }, [findTarget])
   const showLikes =
     !mobile && (likesColumn ?? tracks.some((track) => onlineReference(track) !== null))
+  const hasSelection = Boolean(selection)
+  const hasAppend = Boolean(onAppend)
+  const extraColumnKey = extraColumns.map((column) => column.label).join('\0')
+  const extraColumnLabels = useMemo(
+    () => (extraColumnKey ? extraColumnKey.split('\0') : []),
+    [extraColumnKey]
+  )
   const sizingSpecs = useMemo(
     () => [
-      ...(!mobile || selection ? [{ id: 'index', label: '序号', size: 48, minSize: 36 }] : []),
+      ...(!mobile || hasSelection ? [{ id: 'index', label: '序号', size: 48, minSize: 36 }] : []),
       { id: 'title', label: '标题', size: 480, minSize: mobile ? 0 : 180 },
       ...(!mobile ? [{ id: 'album', label: '专辑', size: 200, minSize: 100 }] : []),
       { id: 'source', label: '来源', size: mobile ? 80 : 104, minSize: 64 },
       ...(showLikes ? [{ id: 'likes', label: '喜欢', size: 48, minSize: 40 }] : []),
       ...(showDuration ? [{ id: 'duration', label: '时长', size: 80, minSize: 64 }] : []),
-      ...extraColumns.map((column, index) => ({
+      ...extraColumnLabels.map((label, index) => ({
         id: `extra-${index}`,
-        label: column.label,
+        label,
         size: 112,
         minSize: 64
       })),
-      ...(onAppend ? [{ id: 'append', label: '加入队列', size: 48, minSize: 40 }] : []),
+      ...(hasAppend ? [{ id: 'append', label: '加入队列', size: 48, minSize: 40 }] : []),
       ...(mobile ? [{ id: 'menu', label: '操作', size: 48, minSize: 48 }] : [])
     ],
-    [mobile, selection, showLikes, showDuration, extraColumns, onAppend]
+    [mobile, hasSelection, showLikes, showDuration, extraColumnLabels, hasAppend]
   )
   const columnSizing = useTrackColumnSizing(sizingSpecs)
   const columns =
@@ -651,7 +672,7 @@ export const TrackList = memo(function TrackList({
                     removeLabel={removeLabel}
                     render={
                       <tr
-                        ref={virtualizer.measureElement}
+                        ref={measureRow}
                         data-index={row.index}
                         onDoubleClick={(event) => {
                           if (mobile) return

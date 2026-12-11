@@ -387,7 +387,7 @@ export function SongContextMenu({
 }) {
   return (
     <ContextMenu.Root onOpenChange={onOpenChange}>
-      <ContextMenu.Trigger render={render} tabIndex={0}>
+      <ContextMenu.Trigger render={render} tabIndex={isAndroid() ? undefined : 0}>
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
