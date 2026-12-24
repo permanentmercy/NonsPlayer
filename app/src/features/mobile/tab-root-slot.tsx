@@ -2,7 +2,6 @@ import { reportCaughtError } from '@/lib/diagnostics'
 import { memo, Suspense, lazy, useEffect } from 'react'
 import { isAndroid } from '@/lib/platform'
 import { supportsMusicPage } from '@/features/music/source-capabilities'
-import { sourceLabel } from '@/features/music/source-label'
 import { MusicPage } from '@/components/music/music-page'
 import { MusicPageSkeleton, LibraryPageSkeleton } from '@/components/music/loading'
 import { ActionButton } from '@/components/music/action-button'
@@ -139,24 +138,30 @@ export const TabRootSlot = memo(function TabRootSlot({
           {v === 'library' && <AggregateSection onError={onError} />}
           <p role="status" className="py-6 text-sm text-muted-foreground">
             {currentSource
-              ? `${sourceLabel(
-                  currentSource,
-                  sources.statuses.map((value) => value.descriptor)
-                )}当前不可用，请选择其他来源或在设置中启用。`
+              ? '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'
               : '正在读取音乐来源…'}
           </p>
-          <ActionButton variant="outline" onClick={() => navigate('accounts')}>
-            选择音乐来源
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton variant="outline" onClick={() => navigate('accounts')}>
+              选择音乐来源
+            </ActionButton>
+            <ActionButton variant="outline" onClick={() => navigate('settings', 'adapters')}>
+              适配器设置
+            </ActionButton>
+          </div>
         </MusicPage>
       )
     }
     if (!supportsMusicPage(currentStatus?.descriptor, v)) {
       return (
         <MusicPage>
-          <p role="status" className="py-6 text-sm text-muted-foreground">
-            此适配器未提供{v === 'library' ? '音乐库' : '发现'}页面，请选择其他账号。
-          </p>
+          {v === 'library' ? (
+            <AggregateSection onError={onError} />
+          ) : (
+            <p role="status" className="py-6 text-sm text-muted-foreground">
+              当前来源未提供发现页面，请切换到其他来源。
+            </p>
+          )}
         </MusicPage>
       )
     }

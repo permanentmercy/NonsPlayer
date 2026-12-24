@@ -419,6 +419,17 @@ export function MusicWorkspace({
 
   const { tabs: mobileTabs } = useMobileTabs()
   const mobileBatchActive = useMobileBatchActive()
+  // If an online-only tab (discover/search) becomes hidden after disabling its adapter,
+  // automatically redirect back to the always-available library (aggregate playlists) view.
+  useEffect(() => {
+    if (!isAndroid() || sources.loading) return
+    if (view === 'discover' || view === 'search') {
+      const currentTab = mobileTabs.find((tab) => tab.id === view)
+      if (currentTab && !currentTab.supported) {
+        navigate('library')
+      }
+    }
+  }, [mobileTabs, navigate, sources.loading, view])
   const pagerTabs = swipeTargets(mobileTabs).map((id) => ({
     id,
     view: mobileTabOrder.find((tab) => tab.id === id)!.view
@@ -737,9 +748,9 @@ export function MusicWorkspace({
                             <Suspense fallback={<MusicPageSkeleton view="accounts" />}>
                               <AccountLoginPage />
                             </Suspense>
-                          ) : view === 'tools' && !isAndroid() ? (
+                          ) : view === 'tools' ? (
                             <ToolsPage />
-                          ) : view === 'plugin' && !isAndroid() ? (
+                          ) : view === 'plugin' ? (
                             <MusicPage>
                               <PluginPageHost path={page.query} />
                             </MusicPage>
@@ -779,18 +790,23 @@ export function MusicWorkspace({
                                 {view === 'library' && <AggregateSection onError={onError} />}
                                 <p role="status" className="py-6 text-sm text-muted-foreground">
                                   {currentSource
-                                    ? `${sourceLabel(
-                                        currentSource,
-                                        sources.statuses.map((value) => value.descriptor)
-                                      )}当前不可用，请选择其他来源或在设置中启用。`
+                                    ? '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'
                                     : '正在读取音乐来源…'}
                                 </p>
-                                <ActionButton
-                                  variant="outline"
-                                  onClick={() => navigate('accounts')}
-                                >
-                                  选择音乐来源
-                                </ActionButton>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <ActionButton
+                                    variant="outline"
+                                    onClick={() => navigate('accounts')}
+                                  >
+                                    选择音乐来源
+                                  </ActionButton>
+                                  <ActionButton
+                                    variant="outline"
+                                    onClick={() => navigate('settings', 'adapters')}
+                                  >
+                                    适配器设置
+                                  </ActionButton>
+                                </div>
                               </MusicPage>
                             )
                           ) : (view === 'discover' || view === 'library') &&

@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useResourceProviders } from '@/features/music/resource-providers'
 import { supportsMusicPage } from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { useMusicNavigation, type MusicView } from '@/features/workspace/music-navigation'
@@ -23,9 +24,10 @@ export const mobileTabOrder: readonly { id: MobileTabId; label: string; view: Mu
  * opened from, which is what makes "back to the tab root" possible.
  */
 export function mobileTabOf(view: MusicView): MobileTabId | undefined {
-  if (view === 'local' || view.startsWith('local-') || view === 'aggregate-playlist') return 'local'
+  if (view === 'local' || view.startsWith('local-')) return 'local'
   if (
     view === 'library' ||
+    view === 'aggregate-playlist' ||
     view === 'collection' ||
     view === 'streaming-playlist' ||
     view === 'artist' ||
@@ -40,14 +42,23 @@ export function mobileTabOf(view: MusicView): MobileTabId | undefined {
 
 export function useMobileTabs(): { tabs: MobileTab[]; active: MobileTabId } {
   const sources = useMusicSources()
+  const { providers } = useResourceProviders()
   const { page } = useMusicNavigation()
   const current = sources.statuses.find(
     (item) => item.descriptor.source === sources.preferences?.current && item.enabled
   )
-  const supported = (id: MobileTabId) =>
-    id === 'local' ||
-    id === 'search' ||
-    supportsMusicPage(current?.descriptor, id as 'library' | 'discover')
+  const hasSearch =
+    sources.statuses.some(
+      (item) => item.enabled && item.descriptor.capabilities.includes('search')
+    ) ||
+    providers.some(
+      (provider) => provider.enabled && provider.descriptor.searchPlatforms.length > 0
+    )
+  const supported = (id: MobileTabId) => {
+    if (id === 'library' || id === 'local') return true
+    if (id === 'search') return hasSearch
+    return supportsMusicPage(current?.descriptor, 'discover')
+  }
   // Settings and the queue are not tabs; they keep whichever tab is on screen so the
   // bottom bar stays highlighted and back returns to where the user came from.
   const lastTab = useRef<MobileTabId>('library')

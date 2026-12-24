@@ -116,7 +116,7 @@ export function CreateAggregatePlaylist({
     </>
   )
 }
-// Used when the selected source cannot display its own library.
+// Used when the selected source cannot display its own library or no online adapter is enabled.
 export function AggregateSection({ onError }: { onError: (cause: unknown) => void }) {
   const { playlists, error } = useAggregateLibrary()
   const { navigate } = useMusicNavigation()
@@ -127,17 +127,23 @@ export function AggregateSection({ onError }: { onError: (cause: unknown) => voi
         <CreateAggregatePlaylist onError={onError} />
       </div>
       <ErrorNotice error={error} />
-      <div className="discover-playlist-grid">
-        {playlists.map((p) => (
-          <PlaylistCard
-            key={p.id}
-            item={aggregateCollection(p)}
-            busy={false}
-            onOpen={(item) => navigate('local-playlist', '', item)}
-            onPlay={() => void playAggregate(p.id).catch(onError)}
-          />
-        ))}
-      </div>
+      {playlists.length ? (
+        <div className="discover-playlist-grid">
+          {playlists.map((p) => (
+            <PlaylistCard
+              key={p.id}
+              item={aggregateCollection(p)}
+              busy={false}
+              onOpen={(item) => navigate('aggregate-playlist', '', item)}
+              onPlay={() => void playAggregate(p.id).catch(onError)}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="py-4 text-sm text-muted-foreground">
+          还没有聚合歌单，点击上方按钮创建，或登录账号同步歌单。
+        </p>
+      )}
     </section>
   )
 }
