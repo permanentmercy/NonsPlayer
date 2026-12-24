@@ -708,6 +708,9 @@ impl AdapterManager {
             ))
             .map_err(|_| ErrorCode::InvalidData.into());
         }
+        if nons_music_adapter_sdk::cover::checked_url(url).is_err() {
+            return Err(ErrorCode::PermissionDenied.into());
+        }
         let entries = self
             .entries
             .lock()
@@ -720,9 +723,7 @@ impl AdapterManager {
             .filter_map(|entry| {
                 let generation = entry.generation.load(Ordering::Acquire);
                 let descriptor = entry.adapter.descriptor();
-                (!generation.is_multiple_of(2)
-                    && nons_music_adapter_sdk::cover::checked_url(url).is_ok())
-                .then(|| (descriptor.source.clone(), generation))
+                (!generation.is_multiple_of(2)).then(|| (descriptor.source.clone(), generation))
             })
             .collect::<Vec<_>>();
         for provider in self
@@ -736,14 +737,14 @@ impl AdapterManager {
         {
             let generation = provider.generation.load(Ordering::Acquire);
             let descriptor = provider.adapter.descriptor();
-            if !generation.is_multiple_of(2)
-                && nons_music_adapter_sdk::cover::checked_url(url).is_ok()
-            {
+            if !generation.is_multiple_of(2) {
                 owners.push((descriptor.id.clone(), generation));
             }
         }
+        // Public HTTP(S) cover URLs do not depend on any music adapter remaining enabled.
+        // Only `nons-cover://` handles above are bound to a specific adapter instance.
         if owners.is_empty() {
-            return Err(ErrorCode::PermissionDenied.into());
+            return Ok(r#"[["public",0]]"#.to_owned());
         }
         owners.sort();
         serde_json::to_string(&owners)
@@ -2284,7 +2285,8 @@ mod tests {
         accounts.fetch_add(1, Ordering::AcqRel);
         assert_eq!(manager.cover_access(url).unwrap(), initial);
         manager.set_enabled(&source(), false).unwrap();
-        assert!(manager.cover_access(url).is_err());
+        // Public HTTP(S) images remain accessible even when all adapters are disabled.
+        assert_eq!(manager.cover_access(url).unwrap(), r#"[["public",0]]"#);
         manager.set_enabled(&source(), true).unwrap();
         assert_ne!(manager.cover_access(url).unwrap(), initial);
     }
