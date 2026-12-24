@@ -313,13 +313,16 @@ pub(crate) fn service(
     let client = Arc::new(nons_adapter_netease::platform::Netease::with_accounts(
         bridge,
     ));
-    let session_client = client.clone();
-    adapters
-        .register(
-            Arc::new(nons_adapter_netease::NeteaseAdapter::new(client.clone())),
-            Arc::new(move || nons_adapter_netease::session(&session_client)),
-        )
-        .map_err(|e| e.to_string())?;
+    #[cfg(test)]
+    {
+        let session_client = client.clone();
+        adapters
+            .register(
+                Arc::new(nons_adapter_netease::NeteaseAdapter::new(client.clone())),
+                Arc::new(move || nons_adapter_netease::session(&session_client)),
+            )
+            .map_err(|e| e.to_string())?;
+    }
     let mut music = MusicService::new(adapters);
     music.accounts = Some(accounts);
     Ok((music, client))

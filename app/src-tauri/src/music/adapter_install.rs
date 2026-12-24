@@ -180,9 +180,6 @@ impl AdapterInstaller {
                 }
             };
             if let Some(source) = source_of(&info.package) {
-                if source == super::bundled::default_source() {
-                    continue;
-                }
                 let begin = if info.package.descriptor.is_some() {
                     source_descriptor(&info.package)
                         .ok_or_else(|| "适配器描述缺失".to_owned())
@@ -264,9 +261,6 @@ impl AdapterInstaller {
             install_source(&source, &staging)?;
             let package = read_package(&staging)?;
             let id = source_of(&package.package).ok_or("适配器描述缺失")?;
-            if id == super::bundled::default_source() {
-                return Err("不能覆盖或安装内置网易云适配器".into());
-            }
             let destination = self.root.join(id.as_str());
             let previous = if destination.exists() {
                 Some(read_installed_package(&destination)?)
@@ -372,9 +366,6 @@ impl AdapterInstaller {
 
     pub(crate) async fn uninstall(&self, id: SourceId, remove_data: bool) -> AppResult<()> {
         let _guard = self.operations.lock().await;
-        if id == super::bundled::default_source() {
-            return Err("不能卸载内置网易云适配器".into());
-        }
         let destination = self.root.join(id.as_str());
         let package = read_package(&destination)?;
         let trash = self
