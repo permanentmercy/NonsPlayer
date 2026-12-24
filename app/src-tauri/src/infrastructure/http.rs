@@ -8,7 +8,7 @@ use std::{
     net::SocketAddr,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        Arc, RwLock,
     },
     time::Duration,
 };
@@ -19,6 +19,19 @@ pub struct Http {
     system: reqwest::Client,
     system_no_redirect: reqwest::Client,
     proxies: Matcher,
+    override_proxy: RwLock<Option<(reqwest::Client, reqwest::Client)>>,
+}
+
+pub(crate) fn validate_proxy_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let url = url::Url::parse(trimmed).map_err(|_| "代理地址格式无效，例如 http://192.168.1.1:7893")?;
+    if !matches!(url.scheme(), "http" | "https" | "socks5" | "socks5h") || url.host_str().is_none() {
+        return Err("代理地址仅支持 http://、https://、socks5:// 或 socks5h:// 协议".into());
+    }
+    Ok(trimmed.to_owned())
 }
 
 pub(crate) async fn resolve_addresses(host: &str, port: u16) -> AppResult<Vec<SocketAddr>> {
@@ -238,7 +251,54 @@ impl Http {
             system,
             system_no_redirect,
             proxies,
+            override_proxy: RwLock::new(None),
         })
+    }
+    pub(crate) fn apply_proxy_override(&self, raw: &str) -> AppResult<String> {
+        let normalized = validate_proxy_url(raw)?;
+        let next = if normalized.is_empty() {
+            None
+        } else {
+            let proxy = reqwest::Proxy::all(&normalized)
+                .map_err(|error| {
+                    crate::infrastructure::diagnostics::warn("http.proxy_override", error);
+                    "代理地址无效".to_owned()
+                })?;
+            let client = Self::builder()
+                .proxy(proxy.clone())
+                .build()
+                .map_err(|error| {
+                    crate::infrastructure::diagnostics::warn("http.proxy_client", error);
+                    "无法创建代理客户端".to_owned()
+                })?;
+            let no_redirect = Self::builder()
+                .proxy(proxy)
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|error| {
+                    crate::infrastructure::diagnostics::warn("http.proxy_client_no_redirect", error);
+                    "无法创建代理客户端".to_owned()
+                })?;
+            Some((client, no_redirect))
+        };
+        let mut guard = self
+            .override_proxy
+            .write()
+            .map_err(|_| "代理配置锁不可用".to_owned())?;
+        *guard = next;
+        Ok(normalized)
+    }
+    pub(crate) fn store_client(&self, url: &url::Url, follow_redirects: bool) -> reqwest::Client {
+        if let Ok(guard) = self.override_proxy.read() {
+            if let Some((client, no_redirect)) = guard.as_ref() {
+                return if follow_redirects {
+                    client.clone()
+                } else {
+                    no_redirect.clone()
+                };
+            }
+        }
+        self.client_with_redirects(url, follow_redirects).clone()
     }
     fn uses_proxy(&self, url: &url::Url) -> bool {
         url[..url::Position::BeforePath]
@@ -280,6 +340,7 @@ impl Http {
             direct: client,
             direct_no_redirect: no_redirect,
             proxies: Matcher::builder().build(),
+            override_proxy: RwLock::new(None),
         }
     }
     pub(crate) async fn binary_request(

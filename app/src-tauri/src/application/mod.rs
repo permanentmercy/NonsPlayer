@@ -42,6 +42,33 @@ pub(crate) struct Backend {
     pub(crate) saved_mvs: Arc<crate::mv::SavedMvs>,
 }
 
+const EXTENSION_PROXY_KEY: &str = "extensionProxyUrlV1";
+
+#[tauri::command]
+fn extension_proxy_get(backend: State<'_, Backend>) -> AppResult<String> {
+    Ok(backend
+        .store
+        .setting(EXTENSION_PROXY_KEY)?
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+fn extension_proxy_set(
+    proxy_url: String,
+    backend: State<'_, Backend>,
+    plugins: State<'_, Arc<plugins::PluginManager>>,
+) -> AppResult<String> {
+    let normalized = plugins.shared_http().apply_proxy_override(&proxy_url)?;
+    if normalized.is_empty() {
+        backend.store.remove_setting(EXTENSION_PROXY_KEY)?;
+    } else {
+        backend
+            .store
+            .set_setting(EXTENSION_PROXY_KEY, &normalized)?;
+    }
+    Ok(normalized)
+}
+
 #[tauri::command]
 fn music_sources(
     backend: State<'_, Backend>,
@@ -1106,6 +1133,12 @@ pub fn run() {
                 }),
             )?;
             app.manage(plugin_manager.clone());
+            if let Ok(Some(saved_proxy)) = store.setting(EXTENSION_PROXY_KEY) {
+                if let Err(error) = plugin_manager.shared_http().apply_proxy_override(&saved_proxy)
+                {
+                    crate::infrastructure::diagnostics::warn("extension_proxy.startup", error);
+                }
+            }
             let adapter_installer = crate::music::adapter_install::AdapterInstaller::new(
                 data.join("adapters"),
                 music.clone(),
@@ -1282,6 +1315,8 @@ pub fn run() {
             nons_account::nons_custom_unbind,
             nons_account::nons_custom_update_profile,
             nons_sync::account_sync,
+            extension_proxy_get,
+            extension_proxy_set,
             #[cfg(desktop)]
             updates::update_status,
             #[cfg(desktop)]

@@ -955,7 +955,7 @@ async fn fetch(
             release_url(url.as_str(), hop > 0)?;
         }
         let response = http
-            .client(&url)
+            .store_client(&url, false)
             .get(url.clone())
             .timeout(timeout)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")

@@ -23,6 +23,7 @@ import { InfiniteLoad } from '@/components/music/infinite-load'
 import { nativeCall, errorText } from '@/lib/player'
 import { reportCaughtError } from '@/lib/diagnostics'
 import { cn } from '@/lib/utils'
+import { ExtensionProxyCard } from './extension-proxy-card'
 import { ExtensionStoreCard } from './extension-store-card'
 import {
   ExtensionStoreController,
@@ -242,6 +243,7 @@ export function ExtensionStore({
           </Select>
         </div>
       </div>
+      <ExtensionProxyCard />
       {state.index && (
         <p className="break-all text-xs leading-normal text-muted-foreground">
           当前索引：{state.index.source === 'github' ? 'GitHub meta' : 'CDN'} · {state.index.url}
