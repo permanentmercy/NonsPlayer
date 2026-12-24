@@ -1276,6 +1276,11 @@ pub fn run() {
             nons_account::nons_auth_start,
             nons_account::nons_auth_bind_start,
             nons_account::nons_auth_set_display_provider,
+            nons_account::nons_custom_server_url,
+            nons_account::nons_custom_login,
+            nons_account::nons_auth_logout,
+            nons_account::nons_custom_unbind,
+            nons_account::nons_custom_update_profile,
             nons_sync::account_sync,
             #[cfg(desktop)]
             updates::update_status,

@@ -1,21 +1,142 @@
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { reportCaughtError } from '@/lib/diagnostics'
-import { clearNonsAccountError, startNonsSignIn, useNonsAccount } from './nons-account-store'
+import {
+  clearNonsAccountError,
+  loadCustomServerUrl,
+  signInWithCustomServer,
+  startNonsSignIn,
+  useNonsAccount
+} from './nons-account-store'
 import { NonsOAuthProviderIcon, type NonsAccountProvider } from './nons-oauth-provider'
 
 const providers: { id: NonsAccountProvider; label: string }[] = [
   { id: 'google', label: '通过 Google 登录' },
-  { id: 'github', label: '通过 Github 登录' }
+  { id: 'github', label: '通过 Github 登录' },
+  { id: 'custom', label: '通过自定义服务器登录' }
 ]
+
+function CustomServerLoginDialog({
+  open,
+  onOpenChange
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [serverUrl, setServerUrl] = useState('')
+  const [token, setToken] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    setError('')
+    let cancelled = false
+    void loadCustomServerUrl().then((saved) => {
+      if (!cancelled && saved) setServerUrl((current) => current || saved)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (submitting) return
+    const trimmedUrl = serverUrl.trim()
+    if (!trimmedUrl) {
+      setError('请输入服务器地址')
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    clearNonsAccountError()
+    try {
+      await signInWithCustomServer(trimmedUrl, token.trim())
+      onOpenChange(false)
+    } catch (cause) {
+      reportCaughtError('app/src/features/account/nons-login-card.tsx', cause)
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>通过自定义服务器登录</DialogTitle>
+          <DialogDescription>
+            输入兼容 Nons 同步协议的服务器地址；若服务器启用了令牌认证，请填写访问令牌。
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium">服务器地址</span>
+            <Input
+              type="url"
+              placeholder="https://sync.example.com"
+              value={serverUrl}
+              onChange={(event) => setServerUrl(event.target.value)}
+              disabled={submitting}
+              autoComplete="url"
+              required
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium">访问令牌（可选）</span>
+            <Input
+              type="password"
+              placeholder="未开启令牌认证可留空"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              disabled={submitting}
+              autoComplete="off"
+            />
+          </label>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => onOpenChange(false)}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              连接并登录
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function NonsOAuthButtons() {
   const account = useNonsAccount()
   const [pending, setPending] = useState<NonsAccountProvider | null>(null)
   const [error, setError] = useState('')
+  const [customOpen, setCustomOpen] = useState(false)
 
   useEffect(() => {
     if (pending && account.status === 'authenticated') setPending(null)
@@ -23,6 +144,12 @@ function NonsOAuthButtons() {
   }, [account.error, account.status, pending])
 
   async function signIn(provider: NonsAccountProvider) {
+    if (provider === 'custom') {
+      setError('')
+      clearNonsAccountError()
+      setCustomOpen(true)
+      return
+    }
     if (pending) return
     setPending(provider)
     setError('')
@@ -63,6 +190,7 @@ function NonsOAuthButtons() {
           {message}
         </p>
       ) : null}
+      {customOpen ? <CustomServerLoginDialog open={customOpen} onOpenChange={setCustomOpen} /> : null}
     </div>
   )
 }

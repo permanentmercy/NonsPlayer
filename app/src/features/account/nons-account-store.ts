@@ -72,6 +72,44 @@ export async function startNonsSignIn(provider: NonsAccountProvider) {
   await invoke('nons_auth_start', { provider })
 }
 
+export async function loadCustomServerUrl() {
+  if (!isTauri()) return ''
+  try {
+    return await invoke<string>('nons_custom_server_url')
+  } catch (cause) {
+    reportCaughtError('app/src/features/account/nons-account-store.ts', cause, { level: 'warn' })
+    return ''
+  }
+}
+
+export async function signInWithCustomServer(serverUrl: string, token: string) {
+  const session = await invoke<NonsAccountSession>('nons_custom_login', {
+    serverUrl,
+    token
+  })
+  publish({ status: 'authenticated', user: session.user })
+  return session
+}
+
+export async function signOutNonsAccount() {
+  await invoke('nons_auth_logout')
+  publish({ status: 'anonymous', user: null })
+}
+
+export async function unbindCustomServer() {
+  await invoke('nons_custom_unbind')
+  publish({ status: 'anonymous', user: null })
+}
+
+export async function updateCustomServerProfile(displayName: string, avatar: string | null) {
+  const session = await invoke<NonsAccountSession>('nons_custom_update_profile', {
+    displayName,
+    avatar
+  })
+  publish({ status: 'authenticated', user: session.user })
+  return session
+}
+
 export async function bindNonsProvider(provider: NonsAccountProvider) {
   if (snapshot.status === 'authenticated') publish({ status: 'authenticated', user: snapshot.user })
   await invoke('nons_auth_bind_start', { provider })

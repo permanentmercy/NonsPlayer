@@ -1,6 +1,6 @@
 import { UserRound } from 'lucide-react'
 import { useNonsAccount } from './nons-account-store'
-import { NonsOAuthProviderIcon } from './nons-oauth-provider'
+import { NonsOAuthProviderIcon, nonsProviderLabel } from './nons-oauth-provider'
 
 export function NonsAccountCard({ onClick }: { onClick: () => void }) {
   const { status, user } = useNonsAccount()
@@ -17,7 +17,7 @@ export function NonsAccountCard({ onClick }: { onClick: () => void }) {
         {account ? (
           <span className="nons-account-meta">
             <NonsOAuthProviderIcon provider={account.provider} />
-            {account.provider === 'google' ? 'Google' : 'Github'}
+            {nonsProviderLabel(account.provider)}
           </span>
         ) : (
           <span className="nons-account-meta">同步歌单以及播放数据</span>

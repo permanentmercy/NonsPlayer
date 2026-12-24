@@ -1,7 +1,7 @@
 use crate::{
     aggregate::{self, SyncPlaylist},
     application::{
-        nons_account::{api_error, required_token},
+        nons_account::{active_api_base_url, api_error, device_id, required_token},
         Backend,
     },
     model::AppResult,
@@ -10,9 +10,6 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration};
 use tauri::{AppHandle, Emitter, State};
-
-const API_BASE_URL: &str = "https://nons-api.miaoyww.top";
-const DEVICE_KEY: &str = "anonymousInstallationId";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ListeningDay {
@@ -54,17 +51,6 @@ struct LocalSyncState {
     playlists_modified_at: i64,
     listening_modified_at: i64,
     synced_playlists_at: i64,
-}
-
-fn device_id(store: &Store) -> AppResult<String> {
-    if let Some(value) = store.setting(DEVICE_KEY)? {
-        if uuid::Uuid::parse_str(&value).is_ok() {
-            return Ok(value);
-        }
-    }
-    let value = uuid::Uuid::new_v4().to_string();
-    store.set_setting(DEVICE_KEY, &value)?;
-    Ok(value)
 }
 
 fn local_sync_state(store: &Store) -> AppResult<LocalSyncState> {
@@ -180,6 +166,7 @@ pub(crate) async fn account_sync(
 ) -> AppResult<AccountSyncSnapshot> {
     let token = required_token()?;
     let store = backend.store.clone();
+    let base_url = active_api_base_url(&store)?;
     let device = device_id(&store)?;
     let local = local_sync_state(&store)?;
     let include_playlists = local.playlists_modified_at > local.synced_playlists_at;
@@ -205,7 +192,7 @@ pub(crate) async fn account_sync(
             "无法初始化账号同步网络".to_owned()
         })?;
     let response = client
-        .post(format!("{API_BASE_URL}/v1/account/sync"))
+        .post(format!("{base_url}/v1/account/sync"))
         .bearer_auth(token)
         .json(&request)
         .send()
@@ -244,6 +231,15 @@ pub(crate) async fn account_sync(
         if let Err(error) = app.emit("aggregate-playlist-updated", ()) {
             crate::infrastructure::diagnostics::warn("account_sync.aggregate_emit", error);
         }
+    } else if result.direction == "unchanged" {
+        mark_synced(
+            &store,
+            playlists_modified_at,
+            local.listening_modified_at,
+            result.playlists_updated_at,
+            result.listening_updated_at,
+            false,
+        )?;
     } else {
         mark_synced(
             &store,

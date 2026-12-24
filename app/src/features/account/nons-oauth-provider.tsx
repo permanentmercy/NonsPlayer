@@ -1,4 +1,12 @@
-export type NonsAccountProvider = 'google' | 'github'
+import { Server } from 'lucide-react'
+
+export type NonsAccountProvider = 'google' | 'github' | 'custom'
+
+export function nonsProviderLabel(provider: NonsAccountProvider) {
+  if (provider === 'google') return 'Google'
+  if (provider === 'github') return 'Github'
+  return '自定义服务器'
+}
 
 export function NonsOAuthProviderIcon({
   provider,
@@ -7,6 +15,9 @@ export function NonsOAuthProviderIcon({
   provider: NonsAccountProvider
   className?: string
 }) {
+  if (provider === 'custom') {
+    return <Server aria-hidden="true" className={className} />
+  }
   if (provider === 'github') {
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>

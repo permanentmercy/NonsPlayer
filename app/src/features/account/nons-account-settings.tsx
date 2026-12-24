@@ -1,8 +1,16 @@
 import { ActivityCalendar, type Activity } from 'react-activity-calendar'
-import { Loader2, Play, RefreshCw, Search, UserRound } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Loader2, Pencil, Play, RefreshCw, Search, Unlink, Upload, UserRound } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ActionButton } from '@/components/music/action-button'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { reportCaughtError } from '@/lib/diagnostics'
 import { AggregateCover } from '@/features/aggregate/aggregate-cover'
@@ -19,10 +27,21 @@ import {
   bindNonsProvider,
   clearNonsAccountError,
   setNonsDisplayProvider,
+  unbindCustomServer,
+  updateCustomServerProfile,
   useNonsAccount
 } from './nons-account-store'
-import { refreshNonsSync, useNonsAccountSync, type ListeningDay } from './nons-sync-store'
-import { NonsOAuthProviderIcon, type NonsAccountProvider } from './nons-oauth-provider'
+import {
+  refreshNonsSync,
+  resetNonsSync,
+  useNonsAccountSync,
+  type ListeningDay
+} from './nons-sync-store'
+import {
+  NonsOAuthProviderIcon,
+  nonsProviderLabel,
+  type NonsAccountProvider
+} from './nons-oauth-provider'
 
 const providers: { id: NonsAccountProvider; label: string }[] = [
   { id: 'google', label: 'Google' },
@@ -142,6 +161,14 @@ export function NonsAccountSettings() {
   const colorScheme = useCalendarColorScheme()
   const [pendingBind, setPendingBind] = useState<NonsAccountProvider | null>(null)
   const [pendingDisplay, setPendingDisplay] = useState<NonsAccountProvider | null>(null)
+  const [pendingLogout, setPendingLogout] = useState(false)
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profileName, setProfileName] = useState('')
+  const [profileAvatar, setProfileAvatar] = useState('')
+  const [pendingProfile, setPendingProfile] = useState(false)
+  const [profileError, setProfileError] = useState('')
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
   const [localError, setLocalError] = useState('')
   const [playlistQuery, setPlaylistQuery] = useState('')
   const user = account.status === 'authenticated' ? account.user : null
@@ -185,8 +212,96 @@ export function NonsAccountSettings() {
   )
 
   if (!user) return null
-  const busy = pendingBind !== null || pendingDisplay !== null
+  const busy =
+    pendingBind !== null || pendingDisplay !== null || pendingLogout || pendingProfile
+  const isCustom = user.provider === 'custom'
   const boundCount = user.providers.length
+
+  function openProfileEditor() {
+    if (!user) return
+    setProfileName(user.displayName)
+    setProfileAvatar(user.avatar ?? '')
+    setProfileError('')
+    setProfileOpen(true)
+  }
+
+  async function handleAvatarPick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setProfileError('请选择图片文件')
+      return
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result ?? ''))
+        reader.onerror = () => reject(new Error('读取图片失败'))
+        reader.readAsDataURL(file)
+      })
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image()
+        el.onload = () => resolve(el)
+        el.onerror = () => reject(new Error('无法解析该图片'))
+        el.src = dataUrl
+      })
+      const maxSize = 256
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height))
+      const width = Math.max(1, Math.round(img.width * scale))
+      const height = Math.max(1, Math.round(img.height * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('无法压缩头像图片')
+      ctx.drawImage(img, 0, 0, width, height)
+      const webp = canvas.toDataURL('image/webp', 0.85)
+      setProfileAvatar(webp.length <= 250 * 1024 ? webp : canvas.toDataURL('image/jpeg', 0.78))
+      setProfileError('')
+    } catch (cause) {
+      reportCaughtError('app/src/features/account/nons-account-settings.tsx', cause)
+      setProfileError(cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault()
+    if (pendingProfile) return
+    const nextName = profileName.trim()
+    if (!nextName) {
+      setProfileError('昵称不能为空')
+      return
+    }
+    setPendingProfile(true)
+    setProfileError('')
+    try {
+      await updateCustomServerProfile(nextName, profileAvatar.trim() || null)
+      setProfileOpen(false)
+    } catch (cause) {
+      reportCaughtError('app/src/features/account/nons-account-settings.tsx', cause)
+      setProfileError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setPendingProfile(false)
+    }
+  }
+
+  async function unbind() {
+    if (busy) return
+    setPendingLogout(true)
+    setLocalError('')
+    clearNonsAccountError()
+    try {
+      await unbindCustomServer()
+      resetNonsSync()
+      setConfirmLogoutOpen(false)
+    } catch (cause) {
+      reportCaughtError('app/src/features/account/nons-account-settings.tsx', cause)
+      setLocalError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setPendingLogout(false)
+    }
+  }
 
   async function bind(provider: NonsAccountProvider) {
     if (busy) return
@@ -223,22 +338,49 @@ export function NonsAccountSettings() {
         className="flex flex-col gap-5 rounded-lg bg-muted/40 p-6"
         aria-label="当前 Nons 账号"
       >
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-            {user.avatar ? (
-              <img src={user.avatar} alt="" className="size-full object-cover" />
-            ) : (
-              <UserRound className="size-7 text-muted-foreground" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-xl font-bold">{user.displayName}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              当前显示 {user.provider === 'google' ? 'Google' : 'Github'} 资料
-            </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+              {user.avatar ? (
+                <img src={user.avatar} alt="" className="size-full object-cover" />
+              ) : (
+                <UserRound className="size-7 text-muted-foreground" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-xl font-bold">{user.displayName}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {isCustom
+                  ? '当前通过自定义服务器同步'
+                  : `当前显示 ${nonsProviderLabel(user.provider)} 资料`}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {isCustom ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={openProfileEditor}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                编辑资料
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setConfirmLogoutOpen(true)}
+            >
+              <Unlink className="size-3.5" aria-hidden="true" />
+              解绑
+            </Button>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {!isCustom ? (
+          <div className="grid gap-3 sm:grid-cols-2">
           {providers.map((provider) => {
             const bound = user.providers.includes(provider.id)
             const displayed = user.provider === provider.id
@@ -291,10 +433,142 @@ export function NonsAccountSettings() {
             )
           })}
         </div>
+        ) : null}
         {message ? (
           <p role="alert" className="text-sm text-destructive">
             {message}
           </p>
+        ) : null}
+        {profileOpen ? (
+          <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>编辑自定义服务器资料</DialogTitle>
+                <DialogDescription>
+                  保存后将同步到你的服务器，其他设备登录或刷新后会自动更新。
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={(event) => void saveProfile(event)} className="flex flex-col gap-4">
+                <div className="flex items-center gap-4">
+                  <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+                    {profileAvatar.trim() ? (
+                      <img
+                        src={profileAvatar.trim()}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <UserRound className="size-7 text-muted-foreground" aria-hidden="true" />
+                    )}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(event) => void handleAvatarPick(event)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={pendingProfile}
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <Upload className="size-3.5" aria-hidden="true" />
+                      选择图片
+                    </Button>
+                    {profileAvatar.trim() ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={pendingProfile}
+                        onClick={() => setProfileAvatar('')}
+                      >
+                        清除头像
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium">昵称</span>
+                  <Input
+                    value={profileName}
+                    maxLength={80}
+                    onChange={(event) => setProfileName(event.target.value)}
+                    disabled={pendingProfile}
+                    required
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium">头像链接（可选，或使用上方本地图片）</span>
+                  <Input
+                    type="text"
+                    placeholder="https://example.com/avatar.png"
+                    value={profileAvatar.startsWith('data:') ? '' : profileAvatar}
+                    onChange={(event) => setProfileAvatar(event.target.value)}
+                    disabled={pendingProfile}
+                  />
+                </label>
+                {profileError ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {profileError}
+                  </p>
+                ) : null}
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pendingProfile}
+                    onClick={() => setProfileOpen(false)}
+                  >
+                    取消
+                  </Button>
+                  <Button type="submit" disabled={pendingProfile}>
+                    {pendingProfile ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    保存
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        ) : null}
+        {confirmLogoutOpen ? (
+          <Dialog open={confirmLogoutOpen} onOpenChange={setConfirmLogoutOpen}>
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>{isCustom ? '解绑自定义服务器？' : '解绑 Nons 账号？'}</DialogTitle>
+                <DialogDescription>
+                  {isCustom
+                    ? '解绑后将立即关闭同步、清除已保存的服务器地址与令牌，并删除本地已同步的聚合歌单数据（不影响纯本地歌单）。'
+                    : '解绑后将立即关闭同步、清除本地登录凭证，并删除本地已同步的聚合歌单数据（不影响纯本地歌单及云端账号数据）。'}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={pendingLogout}
+                  onClick={() => setConfirmLogoutOpen(false)}
+                >
+                  取消
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={pendingLogout}
+                  onClick={() => void unbind()}
+                >
+                  {pendingLogout ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  确认解绑
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         ) : null}
       </section>
 

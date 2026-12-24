@@ -9,12 +9,15 @@ const TOKEN_SERVICE: &str = "NonsPlayer";
 const TOKEN_KEY: &str = "nons-account-token-v1";
 const USER_KEY: &str = "nonsAccountUserV2";
 const PENDING_PROVIDER_KEY: &str = "nonsAccountPendingProviderV1";
+const CUSTOM_SERVER_URL_KEY: &str = "nonsAccountCustomServerUrlV1";
+const DEVICE_KEY: &str = "anonymousInstallationId";
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum NonsAccountProvider {
     Google,
     Github,
+    Custom,
 }
 
 impl NonsAccountProvider {
@@ -22,6 +25,7 @@ impl NonsAccountProvider {
         match self {
             Self::Google => "google",
             Self::Github => "github",
+            Self::Custom => "custom",
         }
     }
 }
@@ -116,6 +120,7 @@ pub(super) fn api_error(status: reqwest::StatusCode, body: &str) -> String {
         Some("invalid_bind_ticket") => "绑定链接已失效，请重试".to_owned(),
         Some("not_bound") => "当前 Nons 账号尚未绑定该平台".to_owned(),
         Some("invalid_provider") => "不支持的登录平台".to_owned(),
+        Some("invalid_token") => "访问令牌无效，请检查后重试".to_owned(),
         Some("未登录") | Some("登录已过期，请重新登录") => {
             "登录已过期，请重新登录".to_owned()
         }
@@ -165,10 +170,83 @@ fn delete_token() {
     }
 }
 
+pub(super) fn device_id(store: &crate::storage::Store) -> AppResult<String> {
+    if let Some(value) = store.setting(DEVICE_KEY)? {
+        if uuid::Uuid::parse_str(&value).is_ok() {
+            return Ok(value);
+        }
+    }
+    let value = uuid::Uuid::new_v4().to_string();
+    store.set_setting(DEVICE_KEY, &value)?;
+    Ok(value)
+}
+
+fn is_local_http_host(host: &str) -> bool {
+    let trimmed = host.trim_matches(['[', ']']);
+    if trimmed.eq_ignore_ascii_case("localhost") || trimmed == "::1" {
+        return true;
+    }
+    if let Ok(ip) = trimmed.parse::<std::net::Ipv4Addr>() {
+        return ip.is_loopback() || ip.is_private();
+    }
+    false
+}
+
+fn validate_custom_server_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err("请输入服务器地址".into());
+    }
+    let url = Url::parse(trimmed).map_err(|error| {
+        log::warn!(target: "nons::account", "custom_server_url_invalid reason={error}");
+        "服务器地址格式无效，请输入完整 URL（例如 https://sync.example.com）".to_owned()
+    })?;
+    let Some(host) = url.host_str() else {
+        return Err("服务器地址缺少主机名".into());
+    };
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("服务器地址不能包含内嵌凭据".into());
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err("服务器地址不能包含查询参数或锚点".into());
+    }
+    match url.scheme() {
+        "https" => {}
+        "http" if is_local_http_host(host) => {}
+        _ => {
+            return Err("服务器地址必须使用 HTTPS（仅局域网或本机地址允许使用 HTTP）".into());
+        }
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+fn saved_custom_server_url(store: &crate::storage::Store) -> String {
+    store
+        .setting(CUSTOM_SERVER_URL_KEY)
+        .inspect_err(|error| {
+            log::warn!(target: "nons::account", "custom_server_url_read_failed reason={error}");
+        })
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+pub(super) fn active_api_base_url(store: &crate::storage::Store) -> AppResult<String> {
+    let is_custom = cached_user(store)
+        .is_some_and(|user| user.provider == NonsAccountProvider::Custom)
+        || pending_provider(store) == Some(NonsAccountProvider::Custom);
+    if is_custom {
+        let raw = saved_custom_server_url(store);
+        return validate_custom_server_url(&raw);
+    }
+    Ok(API_BASE_URL.to_owned())
+}
+
 fn pending_provider(store: &crate::storage::Store) -> Option<NonsAccountProvider> {
     match store.setting(PENDING_PROVIDER_KEY) {
         Ok(Some(value)) if value == "google" => Some(NonsAccountProvider::Google),
         Ok(Some(value)) if value == "github" => Some(NonsAccountProvider::Github),
+        Ok(Some(value)) if value == "custom" => Some(NonsAccountProvider::Custom),
         Ok(_) => None,
         Err(error) => {
             log::warn!(target: "nons::account", "pending_provider_read_failed reason={error}");
@@ -185,7 +263,7 @@ fn cached_user(store: &crate::storage::Store) -> Option<NonsAccountUser> {
         })
         .ok()
         .flatten()?;
-    if raw.len() > 16 * 1024 {
+    if raw.len() > 300 * 1024 {
         return None;
     }
     serde_json::from_str(&raw)
@@ -207,10 +285,36 @@ fn store_user(store: &crate::storage::Store, user: &NonsAccountUser) -> AppResul
     Ok(())
 }
 
+const MAX_CUSTOM_AVATAR_BYTES: usize = 256 * 1024;
+
+fn is_safe_data_image(value: &str) -> bool {
+    if value.len() > MAX_CUSTOM_AVATAR_BYTES {
+        return false;
+    }
+    let lower = value.to_ascii_lowercase();
+    [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/jpg;base64,",
+        "data:image/webp;base64,",
+        "data:image/gif;base64,",
+    ]
+    .iter()
+    .any(|prefix| lower.starts_with(prefix))
+}
+
 fn safe_avatar(remote: &RemoteUser) -> Option<String> {
     let value = remote.avatar.as_deref().or(remote.image.as_deref())?.trim();
-    (value.len() <= 2048 && (value.starts_with("https://") || value.starts_with("http://")))
-        .then(|| value.to_owned())
+    if value.is_empty() {
+        return None;
+    }
+    if value.len() <= 2048 && (value.starts_with("https://") || value.starts_with("http://")) {
+        return Some(value.to_owned());
+    }
+    if is_safe_data_image(value) {
+        return Some(value.to_owned());
+    }
+    None
 }
 
 fn display_name(remote: &RemoteUser) -> String {
@@ -256,9 +360,19 @@ fn build_user(
     })
 }
 
-async fn verify_user(client: &reqwest::Client, token: &str) -> AppResult<Option<RemoteUser>> {
+#[derive(Deserialize)]
+struct CustomLoginResponse {
+    token: String,
+    user: RemoteUser,
+}
+
+async fn verify_user(
+    client: &reqwest::Client,
+    base_url: &str,
+    token: &str,
+) -> AppResult<Option<RemoteUser>> {
     let response = client
-        .get(format!("{API_BASE_URL}/v1/auth/me"))
+        .get(format!("{base_url}/v1/auth/me"))
         .bearer_auth(token)
         .header(reqwest::header::ACCEPT, "application/json")
         .send()
@@ -289,7 +403,7 @@ async fn verify_user(client: &reqwest::Client, token: &str) -> AppResult<Option<
 async fn finish_sign_in(app: AppHandle, token: String) {
     let store = app.state::<Backend>().store.clone();
     let client = app.state::<Backend>().cover_client.clone();
-    match verify_user(&client, &token).await {
+    match verify_user(&client, API_BASE_URL, &token).await {
         Ok(Some(remote)) => {
             let Some(user) = build_user(remote, pending_provider(&store)) else {
                 emit_error(&app, "Nons 账号资料无效");
@@ -393,7 +507,14 @@ pub(crate) async fn nons_account_session(
     let Some(token) = read_token()? else {
         return Ok(None);
     };
-    match verify_user(&backend.cover_client, &token).await {
+    let base_url = match active_api_base_url(&backend.store) {
+        Ok(url) => url,
+        Err(error) => {
+            log::warn!(target: "nons::account", "session_base_url_invalid reason={error}");
+            return Ok(cached_user(&backend.store).map(|user| NonsAccountSession { user }));
+        }
+    };
+    match verify_user(&backend.cover_client, &base_url, &token).await {
         Ok(Some(remote)) => {
             let Some(user) = build_user(remote, pending_provider(&backend.store)) else {
                 delete_token();
@@ -422,11 +543,256 @@ pub(crate) async fn nons_account_session(
 }
 
 #[tauri::command]
+pub(crate) fn nons_custom_server_url(backend: State<'_, Backend>) -> AppResult<String> {
+    Ok(saved_custom_server_url(&backend.store))
+}
+
+#[tauri::command]
+pub(crate) async fn nons_custom_login(
+    server_url: String,
+    token: String,
+    app: AppHandle,
+    backend: State<'_, Backend>,
+) -> AppResult<NonsAccountSession> {
+    let base_url = validate_custom_server_url(&server_url)?;
+    let device = device_id(&backend.store)?;
+    let response = backend
+        .cover_client
+        .post(format!("{base_url}/v1/auth/custom/login"))
+        .json(&serde_json::json!({
+            "token": token.trim(),
+            "deviceId": device,
+        }))
+        .send()
+        .await
+        .map_err(|error| {
+            crate::infrastructure::diagnostics::warn_error("nons_account.custom_login", &error);
+            "无法连接自定义服务器，请检查地址与网络".to_owned()
+        })?;
+    let status = response.status();
+    let body = response.text().await.map_err(|error| {
+        crate::infrastructure::diagnostics::warn_error("nons_account.custom_login_body", &error);
+        "读取自定义服务器响应失败".to_owned()
+    })?;
+    if status == reqwest::StatusCode::NOT_FOUND {
+        return Err("该服务器暂不支持 Nons 账号同步协议，请先升级服务端".into());
+    }
+    if !status.is_success() {
+        log::warn!(target: "nons::account", "custom_login_rejected status={}", status.as_u16());
+        return Err(api_error(status, &body));
+    }
+    let result: CustomLoginResponse = serde_json::from_str(&body).map_err(|error| {
+        log::warn!(target: "nons::account", "custom_login_decode_failed reason={error}");
+        "自定义服务器登录响应无效".to_owned()
+    })?;
+    if result.token.trim().is_empty() {
+        return Err("自定义服务器未返回有效登录凭证".into());
+    }
+    let user = build_user(result.user, Some(NonsAccountProvider::Custom))
+        .ok_or("自定义服务器账号资料无效")?;
+    save_token(&result.token)?;
+    if let Err(error) = backend.store.set_setting(CUSTOM_SERVER_URL_KEY, &base_url) {
+        delete_token();
+        return Err(error);
+    }
+    if let Err(error) = store_user(&backend.store, &user) {
+        delete_token();
+        return Err(error);
+    }
+    let session = NonsAccountSession { user };
+    emit_result(
+        &app,
+        AuthResult {
+            session: Some(session.clone()),
+            error: None,
+        },
+    );
+    Ok(session)
+}
+
+#[tauri::command]
+pub(crate) async fn nons_custom_update_profile(
+    display_name: String,
+    avatar: Option<String>,
+    app: AppHandle,
+    backend: State<'_, Backend>,
+) -> AppResult<NonsAccountSession> {
+    let is_custom = cached_user(&backend.store)
+        .is_some_and(|user| user.provider == NonsAccountProvider::Custom);
+    if !is_custom {
+        return Err("仅自定义服务器账号支持修改资料".into());
+    }
+    let trimmed_name = display_name.trim().chars().take(80).collect::<String>();
+    if trimmed_name.is_empty() {
+        return Err("昵称不能为空".into());
+    }
+    let normalized_avatar = avatar
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    if let Some(ref value) = normalized_avatar {
+        let valid_url =
+            value.len() <= 2048 && (value.starts_with("https://") || value.starts_with("http://"));
+        if !valid_url && !is_safe_data_image(value) {
+            return Err("头像仅支持 HTTP(S) 链接或不超过 256KB 的常见图片".into());
+        }
+    }
+    let base_url = active_api_base_url(&backend.store)?;
+    let token = required_token()?;
+    let response = backend
+        .cover_client
+        .post(format!("{base_url}/v1/auth/profile"))
+        .bearer_auth(token)
+        .json(&serde_json::json!({
+            "displayName": trimmed_name,
+            "avatar": normalized_avatar,
+        }))
+        .send()
+        .await
+        .map_err(|error| {
+            crate::infrastructure::diagnostics::warn_error("nons_account.custom_profile", &error);
+            "无法连接自定义服务器，请稍后重试".to_owned()
+        })?;
+    let status = response.status();
+    let body = response.text().await.map_err(|error| {
+        crate::infrastructure::diagnostics::warn_error("nons_account.custom_profile_body", &error);
+        "读取资料更新响应失败".to_owned()
+    })?;
+    if !status.is_success() {
+        log::warn!(target: "nons::account", "custom_profile_rejected status={}", status.as_u16());
+        return Err(api_error(status, &body));
+    }
+    let envelope: UserEnvelope = serde_json::from_str(&body).map_err(|error| {
+        log::warn!(target: "nons::account", "custom_profile_decode_failed reason={error}");
+        "资料更新响应无效".to_owned()
+    })?;
+    let user = build_user(envelope.user, Some(NonsAccountProvider::Custom))
+        .ok_or("自定义服务器账号资料无效")?;
+    store_user(&backend.store, &user)?;
+    let session = NonsAccountSession { user };
+    emit_result(
+        &app,
+        AuthResult {
+            session: Some(session.clone()),
+            error: None,
+        },
+    );
+    Ok(session)
+}
+
+#[tauri::command]
+pub(crate) async fn nons_auth_logout(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+) -> AppResult<()> {
+    let is_custom = cached_user(&backend.store)
+        .is_some_and(|user| user.provider == NonsAccountProvider::Custom);
+    if is_custom {
+        if let (Ok(base_url), Ok(Some(token))) =
+            (active_api_base_url(&backend.store), read_token())
+        {
+            if let Err(error) = backend
+                .cover_client
+                .post(format!("{base_url}/v1/auth/logout"))
+                .bearer_auth(token)
+                .send()
+                .await
+            {
+                crate::infrastructure::diagnostics::warn_error("nons_account.custom_logout", &error);
+            }
+        }
+    }
+    delete_token();
+    if let Err(error) = backend.store.remove_setting(USER_KEY) {
+        log::warn!(target: "nons::account", "cached_user_cleanup_failed reason={error}");
+    }
+    if let Err(error) = backend.store.remove_setting(PENDING_PROVIDER_KEY) {
+        log::warn!(target: "nons::account", "pending_provider_cleanup_failed reason={error}");
+    }
+    emit_result(
+        &app,
+        AuthResult {
+            session: None,
+            error: None,
+        },
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn nons_custom_unbind(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+) -> AppResult<()> {
+    let is_custom = cached_user(&backend.store)
+        .is_some_and(|user| user.provider == NonsAccountProvider::Custom);
+    if is_custom {
+        if let (Ok(base_url), Ok(Some(token))) =
+            (active_api_base_url(&backend.store), read_token())
+        {
+            if let Err(error) = backend
+                .cover_client
+                .post(format!("{base_url}/v1/auth/logout"))
+                .bearer_auth(token)
+                .send()
+                .await
+            {
+                crate::infrastructure::diagnostics::warn_error(
+                    "nons_account.custom_unbind_logout",
+                    &error,
+                );
+            }
+        }
+    }
+    delete_token();
+    {
+        let mut db = backend.store.0.lock().map_err(|_| "曲库锁不可用")?;
+        let tx = db.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "DELETE FROM local_playlist_tracks WHERE playlist_id IN (SELECT id FROM local_playlists WHERE playlist_type='aggregate')",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "DELETE FROM aggregate_links WHERE playlist_id IN (SELECT id FROM local_playlists WHERE playlist_type='aggregate')",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM local_playlists WHERE playlist_type='aggregate'", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute(
+            "UPDATE account_sync_state SET playlists_modified_at=0,listening_modified_at=0,synced_playlists_at=0,synced_listening_at=0 WHERE id=1",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+    for key in [USER_KEY, PENDING_PROVIDER_KEY, CUSTOM_SERVER_URL_KEY] {
+        if let Err(error) = backend.store.remove_setting(key) {
+            log::warn!(target: "nons::account", "unbind_setting_cleanup_failed key={key} reason={error}");
+        }
+    }
+    if let Err(error) = app.emit("aggregate-playlist-updated", ()) {
+        crate::infrastructure::diagnostics::warn("nons_account.unbind_aggregate_emit", error);
+    }
+    emit_result(
+        &app,
+        AuthResult {
+            session: None,
+            error: None,
+        },
+    );
+    Ok(())
+}
+
+#[tauri::command]
 pub(crate) async fn nons_auth_start(
     provider: NonsAccountProvider,
     app: AppHandle,
     backend: State<'_, Backend>,
 ) -> AppResult<()> {
+    if provider == NonsAccountProvider::Custom {
+        return Err("请使用自定义服务器表单登录".into());
+    }
     let url = validate_browser_url(&format!(
         "{API_BASE_URL}/v1/auth/oauth/start/{}",
         provider.as_str()
@@ -443,6 +809,12 @@ pub(crate) async fn nons_auth_bind_start(
     app: AppHandle,
     backend: State<'_, Backend>,
 ) -> AppResult<()> {
+    if provider == NonsAccountProvider::Custom
+        || cached_user(&backend.store)
+            .is_some_and(|user| user.provider == NonsAccountProvider::Custom)
+    {
+        return Err("自定义服务器账号不支持绑定第三方平台".into());
+    }
     let token = required_token()?;
     let response = backend
         .cover_client
@@ -480,6 +852,12 @@ pub(crate) async fn nons_auth_set_display_provider(
     provider: NonsAccountProvider,
     backend: State<'_, Backend>,
 ) -> AppResult<NonsAccountSession> {
+    if provider == NonsAccountProvider::Custom
+        || cached_user(&backend.store)
+            .is_some_and(|user| user.provider == NonsAccountProvider::Custom)
+    {
+        return Err("自定义服务器账号不支持切换显示平台".into());
+    }
     let token = required_token()?;
     let response = backend
         .cover_client
@@ -564,6 +942,25 @@ mod tests {
             callback_result(&Url::parse("nons://auth/callback?token=").unwrap()),
             CallbackResult::Failure(_)
         ));
+    }
+
+    #[test]
+    fn custom_server_url_allows_https_and_local_http_only() {
+        assert_eq!(
+            validate_custom_server_url("https://sync.example.com/").unwrap(),
+            "https://sync.example.com"
+        );
+        assert_eq!(
+            validate_custom_server_url("http://192.168.1.1:17777/").unwrap(),
+            "http://192.168.1.1:17777"
+        );
+        assert_eq!(
+            validate_custom_server_url("http://127.0.0.1:17777").unwrap(),
+            "http://127.0.0.1:17777"
+        );
+        assert!(validate_custom_server_url("http://sync.example.com").is_err());
+        assert!(validate_custom_server_url("https://user:pass@sync.example.com").is_err());
+        assert!(validate_custom_server_url("").is_err());
     }
 
     #[test]
