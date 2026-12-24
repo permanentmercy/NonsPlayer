@@ -41,7 +41,6 @@ export const SettingsHome = memo(function SettingsHome({
               .filter(
                 (item) =>
                   item.id !== 'nons-account' &&
-                  item.id !== 'plugins' &&
                   item.id !== 'about' &&
                   item.id !== 'download-manager' &&
                   !(isAndroid() && ['shortcuts', 'network-services'].includes(item.id))

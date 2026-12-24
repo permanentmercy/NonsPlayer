@@ -427,7 +427,7 @@ export function AdaptersPage() {
         description="按能力管理音乐来源与音源。音乐库与发现使用的平台通过账号切换。"
         icon={<Blocks aria-hidden="true" className="size-5" />}
         busy={busy || loading || storeBusy}
-        onRefresh={mobile ? undefined : () => void refresh()}
+        onRefresh={() => void refresh()}
       />
       {error && !review && !removing && <ErrorNotice error={error} />}
       {dragging && (
