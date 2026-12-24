@@ -6,6 +6,7 @@ import { isAndroid } from '@/lib/platform'
 import { useSyncExternalStore } from 'react'
 
 const storageKey = 'nons-lyrics-background-speed'
+const rendererStorageKey = 'nons-lyrics-background-renderer'
 const offsetStorageKey = 'nons-lyrics-offset-ms'
 const blurStorageKey = 'nons-lyrics-auto-blur'
 const weightStorageKey = 'nons-lyrics-font-weight'
@@ -17,6 +18,9 @@ const desktopLyricsTranslationStorageKey = 'nons-desktop-lyrics-translation'
 const desktopLyricsPronunciationStorageKey = 'nons-desktop-lyrics-pronunciation'
 const desktopLyricsSungColorStorageKey = 'nons-desktop-lyrics-sung-color'
 export const defaultBackgroundSpeed = 0.5
+export const backgroundRendererValues = ['mesh-gradient', 'pixi', 'isolation', 'titanium'] as const
+export type BackgroundRendererKind = (typeof backgroundRendererValues)[number]
+export const defaultBackgroundRenderer: BackgroundRendererKind = 'mesh-gradient'
 export const defaultLyricsOffsetMs = -200
 export const minLyricsFontScale = 0.7
 export const maxLyricsFontScale = 1.6
@@ -34,6 +38,21 @@ function readNumber(key: string, fallback: number, valid: (value: number) => boo
     const stored = localStorage.getItem(key)
     const value = stored === null ? NaN : Number(stored)
     return valid(value) ? value : fallback
+  } catch (cause) {
+    reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
+
+    return fallback
+  }
+}
+
+function readChoice<T extends string>(
+  key: string,
+  fallback: T,
+  valid: (value: string) => value is T
+) {
+  try {
+    const stored = localStorage.getItem(key)
+    return stored !== null && valid(stored) ? stored : fallback
   } catch (cause) {
     reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
 
@@ -63,10 +82,19 @@ function readColor(key: string, fallback: string) {
   }
 }
 
+function isBackgroundRenderer(value: string): value is BackgroundRendererKind {
+  return (backgroundRendererValues as readonly string[]).includes(value)
+}
+
 let backgroundSpeed = readNumber(
   storageKey,
   defaultBackgroundSpeed,
   (value) => Number.isFinite(value) && value >= 0 && value <= 4
+)
+let backgroundRenderer = readChoice(
+  rendererStorageKey,
+  defaultBackgroundRenderer,
+  isBackgroundRenderer
 )
 const legacyLyricsOffsetMs = readNumber(
   offsetStorageKey,
@@ -168,6 +196,11 @@ function reloadFromStorage() {
     defaultBackgroundSpeed,
     (value) => Number.isFinite(value) && value >= 0 && value <= 4
   )
+  const nextBackgroundRenderer = readChoice(
+    rendererStorageKey,
+    defaultBackgroundRenderer,
+    isBackgroundRenderer
+  )
   const nextLyricsOffsetMs = runsInNativeOffset
     ? lyricsOffsetMs
     : readNumber(
@@ -207,6 +240,7 @@ function reloadFromStorage() {
   )
   if (
     nextBackgroundSpeed === backgroundSpeed &&
+    nextBackgroundRenderer === backgroundRenderer &&
     nextLyricsOffsetMs === lyricsOffsetMs &&
     nextAutoBlur === autoBlur &&
     nextFontWeight === fontWeight &&
@@ -220,6 +254,7 @@ function reloadFromStorage() {
   )
     return
   backgroundSpeed = nextBackgroundSpeed
+  backgroundRenderer = nextBackgroundRenderer
   lyricsOffsetMs = nextLyricsOffsetMs
   if (!runsInNativeOffset) lyricsOffsetTarget = nextLyricsOffsetMs
   autoBlur = nextAutoBlur
@@ -237,6 +272,7 @@ function reloadFromStorage() {
 if (typeof window !== 'undefined') {
   const keys = new Set([
     storageKey,
+    rendererStorageKey,
     offsetStorageKey,
     blurStorageKey,
     weightStorageKey,
@@ -265,6 +301,19 @@ function setBackgroundSpeed(value: number) {
   backgroundSpeed = Math.max(0, Math.min(4, value))
   try {
     localStorage.setItem(storageKey, String(backgroundSpeed))
+  } catch (cause) {
+    reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
+
+    /* Changes still work for this session. */
+  }
+  listeners.forEach((notify) => notify())
+}
+
+function setBackgroundRenderer(value: BackgroundRendererKind) {
+  if (!isBackgroundRenderer(value) || value === backgroundRenderer) return
+  backgroundRenderer = value
+  try {
+    localStorage.setItem(rendererStorageKey, value)
   } catch (cause) {
     reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
 
@@ -449,6 +498,7 @@ function setDesktopLyricsSungColor(value: string) {
 
 export function useLyricsSettings() {
   const speed = useSyncExternalStore(subscribe, () => backgroundSpeed)
+  const renderer = useSyncExternalStore(subscribe, () => backgroundRenderer)
   const offset = useSyncExternalStore(subscribe, () => lyricsOffsetMs)
   const blur = useSyncExternalStore(subscribe, () => autoBlur)
   const weight = useSyncExternalStore(subscribe, () => fontWeight)
@@ -462,6 +512,8 @@ export function useLyricsSettings() {
   return {
     backgroundSpeed: speed,
     setBackgroundSpeed,
+    backgroundRenderer: renderer,
+    setBackgroundRenderer,
     lyricsOffsetMs: offset,
     setLyricsOffsetMs,
     autoBlur: blur,
