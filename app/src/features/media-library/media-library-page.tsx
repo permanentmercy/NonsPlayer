@@ -753,37 +753,43 @@ export default function MediaLibraryPage({
         ) : (
           <>
             <MusicPageHeader title="媒体库">
-              <p>浏览本机与已连接服务器上的音乐。</p>
+              <p>
+                {providers.length > 1
+                  ? '浏览本机与已连接服务器上的音乐。'
+                  : '浏览本机上的音乐。'}
+              </p>
             </MusicPageHeader>
             {providersError && (
               <div className="mb-4">
                 <ErrorNotice error={providersError} />
               </div>
             )}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="group"
-                aria-label="媒体库提供者"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {providers.map((item) => (
-                  <ActionButton
-                    key={item.key}
-                    size="sm"
-                    variant={provider?.key === item.key ? 'secondary' : 'ghost'}
-                    aria-pressed={provider?.key === item.key}
-                    disabled={!provider && item.key !== 'local'}
-                    onClick={() => changeProvider(item)}
-                  >
-                    {item.name}
-                  </ActionButton>
-                ))}
+            {providers.length > 1 && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div
+                  role="group"
+                  aria-label="媒体库提供者"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {providers.map((item) => (
+                    <ActionButton
+                      key={item.key}
+                      size="sm"
+                      variant={provider?.key === item.key ? 'secondary' : 'ghost'}
+                      aria-pressed={provider?.key === item.key}
+                      disabled={!provider && item.key !== 'local'}
+                      onClick={() => changeProvider(item)}
+                    >
+                      {item.name}
+                    </ActionButton>
+                  ))}
+                </div>
+                <ActionButton variant="ghost" size="sm" onClick={() => navigate('accounts')}>
+                  <Cable aria-hidden="true" />
+                  管理连接
+                </ActionButton>
               </div>
-              <ActionButton variant="ghost" size="sm" onClick={() => navigate('accounts')}>
-                <Cable aria-hidden="true" />
-                管理连接
-              </ActionButton>
-            </div>
+            )}
             {pending || !provider ? (
               <TextSkeleton />
             ) : (
