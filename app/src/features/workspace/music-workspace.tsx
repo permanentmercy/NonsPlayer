@@ -820,38 +820,29 @@ export function MusicWorkspace({
                           ) : (view === 'discover' || view === 'library') &&
                             !supportsMusicPage(currentStatus?.descriptor, view) ? (
                             <MusicPage>
-                              {view === 'library' && <AggregateSection onError={onError} />}
-                              <p role="status" className="py-6 text-sm text-muted-foreground">
-                                {view === 'library' &&
-                                currentStatus?.descriptor.capabilities.includes('mediaLibrary')
-                                  ? `${sourceLabel(
-                                      currentSource ?? '',
-                                      sources.statuses.map((value) => value.descriptor)
-                                    )} 已移至媒体库，请在那里浏览。`
-                                  : view === 'library'
-                                    ? '当前来源未提供在线音乐库，仍可正常使用聚合歌单。'
-                                    : '当前来源未提供发现页面，请切换到其他来源。'}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-2">
-                                {view === 'library' &&
-                                  currentStatus?.descriptor.capabilities.includes('mediaLibrary') && (
+                              {view === 'library' ? (
+                                <AggregateSection onError={onError} />
+                              ) : (
+                                <>
+                                  <p role="status" className="py-6 text-sm text-muted-foreground">
+                                    当前来源未提供发现页面，请切换到其他来源。
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <ActionButton
                                       variant="outline"
-                                      onClick={() => navigate('local')}
+                                      onClick={() => navigate('accounts')}
                                     >
-                                      打开媒体库
+                                      选择音乐来源
                                     </ActionButton>
-                                  )}
-                                <ActionButton variant="outline" onClick={() => navigate('accounts')}>
-                                  选择音乐来源
-                                </ActionButton>
-                                <ActionButton
-                                  variant="outline"
-                                  onClick={() => navigate('settings', 'adapters')}
-                                >
-                                  适配器设置
-                                </ActionButton>
-                              </div>
+                                    <ActionButton
+                                      variant="outline"
+                                      onClick={() => navigate('settings', 'adapters')}
+                                    >
+                                      适配器设置
+                                    </ActionButton>
+                                  </div>
+                                </>
+                              )}
                             </MusicPage>
                           ) : view === 'discover' ? (
                             <Suspense
