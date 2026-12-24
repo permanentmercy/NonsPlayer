@@ -70,11 +70,10 @@ pub(crate) fn validate_adapter_metadata(
     repository: Option<&str>,
 ) -> AppResult<()> {
     validate_authors(authors)?;
-    if authors.is_empty() {
-        return Err("适配器必须声明作者".into());
-    }
-    if !repository.is_some_and(valid_public_link) {
-        return Err("适配器必须声明公开的 HTTP(S) 仓库地址".into());
+    if let Some(repository) = repository {
+        if !repository.trim().is_empty() && !valid_public_link(repository) {
+            return Err("适配器仓库地址无效，须为公开的 HTTP(S) 地址".into());
+        }
     }
     Ok(())
 }
@@ -1117,11 +1116,10 @@ mod tests {
         }];
         validate_adapter_metadata(&authors, Some("https://github.com/Miaoyww/nsa-subsonic"))
             .unwrap();
-        assert!(
-            validate_adapter_metadata(&[], Some("https://github.com/Miaoyww/nsa-subsonic"))
-                .is_err()
-        );
-        assert!(validate_adapter_metadata(&authors, None).is_err());
+        // Allow packages built without authors or repository while still rejecting invalid URLs.
+        validate_adapter_metadata(&[], Some("https://github.com/Miaoyww/nsa-subsonic")).unwrap();
+        validate_adapter_metadata(&authors, None).unwrap();
+        assert!(validate_adapter_metadata(&authors, Some("javascript:alert(1)")).is_err());
     }
 
     #[test]
