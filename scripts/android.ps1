@@ -97,6 +97,7 @@ try {
         # empty so the WASM adapter builds do not inherit Android linker flags.
         $nonsBuildArgs = @('tauri', 'android', 'build', '--apk', '--target', 'aarch64', '--ci')
         if (-not $Release) { $nonsBuildArgs += '--debug' }
+        if ($env:NONS_ANDROID_VERBOSE -eq '1') { $nonsBuildArgs += '-v' }
         & pnpm --dir app @nonsBuildArgs
         if ($LASTEXITCODE -ne 0) { throw "Android $nonsBuildType build failed with exit code $LASTEXITCODE" }
         $nonsApk = Join-Path $nonsRoot "app/src-tauri/gen/android/app/build/outputs/apk/universal/$nonsBuildType/app-universal-$nonsBuildType.apk"
