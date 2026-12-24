@@ -43,7 +43,23 @@ function harness(saved = '[]', storageUnavailable = false, pageMode = false) {
   }
   const modules = {
     '@/features/music/use-music-sources': {
-      useMusicSources: () => ({ preferences: { current: 'netease' }, revision: 0 })
+      useMusicSources: () => ({
+        preferences: { current: 'netease' },
+        statuses: [{ enabled: true, descriptor: { source: 'netease', capabilities: ['search'] } }],
+        revision: 0
+      })
+    },
+    '@/features/music/resource-providers': {
+      useResourceProviders: () => ({ providers: [] })
+    },
+    '@/features/music/source-capabilities': {
+      resolveSearchSource: (statuses, preferred) =>
+        statuses.find(
+          (item) =>
+            item.descriptor.source === preferred &&
+            item.enabled &&
+            item.descriptor.capabilities.includes('search')
+        )?.descriptor.source
     },
     '@/features/music/client': {
       musicClient: {

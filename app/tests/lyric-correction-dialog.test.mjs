@@ -54,6 +54,11 @@ for (const { name, songOffset } of [
       },
       '@/components/ui/input': { Input: (props) => React.createElement('input', props) },
       '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
+      '@/features/music/use-music-sources': {
+        useMusicSources: () => ({
+          statuses: [{ enabled: true, descriptor: { source: 'netease', capabilities: ['lyrics'] } }]
+        })
+      },
       '@/components/error-notice': {
         ErrorNotice: ({ error }) =>
           error ? React.createElement('p', { role: 'alert' }, error) : null
