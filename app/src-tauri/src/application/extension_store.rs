@@ -619,11 +619,6 @@ impl ExtensionStore {
                     .installed
                     .insert((Kind::Adapter, id.as_str().to_owned()), version);
             }
-            // Cargo.lock identifies the native library actually linked into this host.
-            let native_version = native_version(include_str!("../../Cargo.lock"))?;
-            result
-                .bundled
-                .insert("netease".into(), native_version.into());
             if let Some(bundled_directory) = &this.bundled_directory {
                 match std::fs::read_dir(bundled_directory) {
                     Ok(entries) => {
@@ -898,6 +893,7 @@ impl ExtensionStore {
     }
 }
 
+#[cfg(test)]
 fn native_version(lock: &str) -> AppResult<&str> {
     lock.split("[[package]]")
         .find_map(|package| {
