@@ -61,6 +61,7 @@ function harness() {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'lucide-react': {},
     '@tauri-apps/api/core': { isTauri: () => true },
+    '@/lib/platform': { isAndroid: () => false },
     '@/features/account/account': { useAccount: () => ({ profile }) },
     '@/features/workspace/music-navigation': { useMusicNavigation: () => ({ navigate() {} }) },
     '@/lib/player': {

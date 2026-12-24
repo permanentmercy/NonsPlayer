@@ -292,7 +292,7 @@ test('plugin settings scopes native drops, serializes ZIP installs and removes i
     assert.equal(calls.at(-1)[1].path, 'chosen-directory')
     const beforeEnable = calls.length
     await React.act(async () => document.querySelector('[aria-label="启用下载管理"]').click())
-    assert.match(document.body.textContent, /敏感权限：读取 NonsPlayer 的网易云账户凭证/)
+    assert.match(document.body.textContent, /敏感权限：读取 NonsPlayer 的音乐账号凭证/)
     assert.equal(calls.length, beforeEnable)
     assert.equal(
       [...document.querySelectorAll('button')].find((button) => button.textContent === '确认启用')

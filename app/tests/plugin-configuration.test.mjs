@@ -11,7 +11,11 @@ import { JSDOM } from 'jsdom'
 import ts from 'typescript'
 
 function load(path, modules) {
-  modules = { '@/features/music/cover-image': coverImage, ...modules }
+  modules = {
+    '@/features/music/cover-image': coverImage,
+    cn: { cn: (...values) => values.filter(Boolean).join(' ') },
+    ...modules
+  }
   const exports = {}
   runInNewContext(
     ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
@@ -39,12 +43,14 @@ const Switch = ({ checked, onCheckedChange, ...props }) =>
     onClick: () => onCheckedChange(!checked)
   })
 const SettingsCard = load('../src/features/settings/shell/settings-card.tsx', {
-  'react/jsx-runtime': jsx
+  'react/jsx-runtime': jsx,
+  '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') }
 }).SettingsCard
 const base = {
   '@/components/music/loading': { TextSkeleton: 'div' },
   react: React,
   'react/jsx-runtime': jsx,
+  '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
   '@/components/music/music-page': { MusicPageHeader: 'header' },
   '@/components/ui/button': { Button },
   '@/components/ui/switch': { Switch },

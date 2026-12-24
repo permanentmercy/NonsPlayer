@@ -18,9 +18,18 @@ function load({ statuses = [], current, page = { view: 'library' } } = {}) {
         ({
           react: { useRef: (value) => ({ current: value }) },
           '@/lib/platform': { isAndroid: () => true },
+          '@/features/music/resource-providers': {
+            useResourceProviders: () => ({ providers: [] })
+          },
           '@/features/music/source-capabilities': {
             supportsMusicPage: (descriptor, view) =>
-              !!descriptor && descriptor.capabilities.includes(view)
+              !!descriptor && descriptor.capabilities.includes(view),
+            resolveActiveSource: (statuses, current) =>
+              statuses.find((s) => s.enabled && s.descriptor?.source === current) ??
+              statuses.find((s) => s.enabled),
+            hasSearchCapability: (statuses, providers) =>
+              statuses.some((s) => s.enabled && s.descriptor?.capabilities?.includes('search')) ||
+              providers.length > 0
           },
           '@/features/music/use-music-sources': {
             useMusicSources: () => ({ statuses, preferences: { current } })
@@ -43,7 +52,7 @@ test('detail views resolve to the tab they were opened from', () => {
   assert.equal(mobileTabOf('search'), 'search')
   assert.equal(mobileTabOf('local'), 'local')
   assert.equal(mobileTabOf('local-playlist'), 'local')
-  assert.equal(mobileTabOf('aggregate-playlist'), 'local')
+  assert.equal(mobileTabOf('aggregate-playlist'), 'library')
 })
 
 test('non-tab views (queue, settings, plugins) belong to no tab', () => {
@@ -72,7 +81,7 @@ test('an adapter without a library page keeps search and local reachable', () =>
   const { tabs, active } = useMobileTabs()
   assert.deepEqual(
     [...tabs.filter((tab) => tab.supported).map((tab) => tab.id)],
-    ['search', 'local']
+    ['library', 'local']
   )
   assert.equal(active, 'library')
 })

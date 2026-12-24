@@ -19,6 +19,9 @@ function harness({ statuses = [], current, page = { view: 'library' }, mobile = 
     '@/components/ui/button': { Button: 'button' },
     cn: { cn: (...values) => values.filter(Boolean).join(' ') },
     '@/features/music/source-capabilities': sourceCapabilities,
+    '@/features/music/resource-providers': {
+      useResourceProviders: () => ({ providers: [] })
+    },
     '@/features/music/use-music-sources': {
       useMusicSources: () => ({ statuses, preferences: { current } })
     },
@@ -46,19 +49,25 @@ const source = (capabilities) => ({
   enabled: true
 })
 
-test('disables pages the active adapter does not support and always keeps local available', () => {
+test('hides pages the active adapter does not support and always keeps library and local available', () => {
   const { buttons } = harness({ statuses: [source(['userLibrary'])], current: 'netease' })
-  const [library, discover, local] = buttons
-  assert.equal(library.props.disabled, false)
-  assert.equal(discover.props.disabled, true)
-  assert.equal(discover.props.title, '此适配器未提供发现')
-  assert.equal(local.props.disabled, false)
-  assert.equal(local.props.title, undefined)
+  assert.deepEqual(
+    [...buttons.map((button) => button.props.children)],
+    ['音乐库', '媒体库']
+  )
+  const withDiscover = harness({
+    statuses: [source(['userLibrary', 'recommendations'])],
+    current: 'netease'
+  })
+  assert.deepEqual(
+    [...withDiscover.buttons.map((button) => button.props.children)],
+    ['音乐库', '发现', '媒体库']
+  )
 })
 
 test('highlights the navigation entry that owns the current page', () => {
-  const selected = (view) => {
-    const { buttons } = harness({ statuses: [source([])], current: 'netease', page: { view } })
+  const selected = (view, capabilities = []) => {
+    const { buttons } = harness({ statuses: [source(capabilities)], current: 'netease', page: { view } })
     return buttons
       .filter((button) => button.props['aria-current'] === 'page')
       .map((button) => button.props.children)
@@ -68,14 +77,17 @@ test('highlights the navigation entry that owns the current page', () => {
   assert.equal(selected('collection'), '音乐库')
   assert.equal(selected('streaming-playlist'), '音乐库')
   assert.equal(selected('accounts'), '音乐库')
-  assert.equal(selected('search'), '发现')
+  assert.equal(selected('search', ['recommendations']), '发现')
   assert.equal(selected('local-album'), '媒体库')
-  assert.equal(selected('aggregate-playlist'), '媒体库')
+  assert.equal(selected('aggregate-playlist'), '音乐库')
   assert.equal(selected('settings'), '')
 })
 
 test('navigates to the matching music view', () => {
-  const { buttons, navigated } = harness()
+  const { buttons, navigated } = harness({
+    statuses: [source(['userLibrary', 'recommendations'])],
+    current: 'netease'
+  })
   buttons.forEach((button) => button.props.onClick())
-  assert.deepEqual(navigated, ['library', 'discover', 'local'])
+  assert.deepEqual([...navigated], ['library', 'discover', 'local'])
 })

@@ -159,19 +159,44 @@ test('mobile-playback-bar hides on keyboardOpen and removes bottom nav offsetY i
   runInNewContext(transpile('../src/features/playback/bar/mobile-playback-bar.tsx'), {
     exports,
     require: (name) => {
+      if (name === 'react') {
+        return { useRef: (initial) => ({ current: initial }), useLayoutEffect: () => {} }
+      }
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx }
+      if (name === 'motion/react') {
+        return {
+          AnimatePresence: 'AP',
+          animate: () => {},
+          motion: { button: 'button', span: 'span', div: 'div' },
+          useMotionValue: (initial) => ({
+            get: () => initial,
+            set: () => {},
+            stop: () => {},
+            on: () => () => {}
+          })
+        }
+      }
+      if (name === '@/features/download/download-provider') {
+        return { useDownloads: () => ({ items: [] }) }
+      }
       if (name === 'lucide-react') return { Pause: 'Pause', Play: 'Play' }
-      if (name === 'motion/react') return { AnimatePresence: 'AP', motion: { button: 'button', span: 'span' } }
       if (name === '@tauri-apps/api/core') return { isTauri: () => true }
       if (name === '@/motion') {
         return {
           FloatingChromeSurface: 'FloatingChromeSurface',
-          useMotionPolicy: () => ({ mode: 'full', tokens: { tapScale: 0.96 } })
+          useMotionPolicy: () => ({
+            mode: 'full',
+            tokens: {
+              tapScale: 0.96,
+              islandSpring: { type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }
+            }
+          })
         }
       }
       if (name === '@/lib/android-viewport') return { useAndroidViewportState: () => viewport }
       if (name === '@/lib/player') {
         return {
+          adjacentIndex: () => null,
           nativeCall: async () => {},
           statusLabels: { idle: '空闲' },
           usePlayer: () => ({ index: null, queue: [], status: 'idle', actualQuality: null }),
@@ -233,6 +258,9 @@ test('settings-home omits duplicate download-manager entry while download-manage
       }
       if (name === '@/features/account/use-account-adapters') {
         return { useAccountAdapters: () => ({ adapters: [] }) }
+      }
+      if (name === '@/features/downloads/download-provider') {
+        return { useDownloads: () => ({ tasks: [] }) }
       }
       if (name === '@/features/account/account-avatar') return { AccountAvatar: 'AccountAvatar' }
       if (name === '@/lib/platform') return { isAndroid: () => true }

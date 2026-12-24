@@ -416,6 +416,7 @@ test('React store renders bounded searchable list, index source, details and exp
   const modules = {
     react: React,
     'react/jsx-runtime': jsx,
+    './extension-proxy-card': { ExtensionProxyCard: () => null },
     './extension-store-card': card,
     './extension-store-state': model,
     '@/components/music/infinite-load': {

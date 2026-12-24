@@ -78,6 +78,27 @@ async function renderWelcomePage() {
       Button: ({ variant, children, ...props }) =>
         React.createElement('button', { type: 'button', ...props }, children)
     },
+    '@/components/ui/dot-nav': {
+      DotNav: ({ items = [], activeIndex, onSelect, ariaLabel }) =>
+        React.createElement(
+          'nav',
+          { 'aria-label': ariaLabel },
+          items.map((item, index) =>
+            React.createElement(
+              'button',
+              {
+                key: item.key ?? index,
+                type: 'button',
+                'aria-label': item.ariaLabel ?? item.label,
+                'aria-current': activeIndex === index ? 'step' : undefined,
+                disabled: item.disabled,
+                onClick: () => onSelect?.(index)
+              },
+              item.label
+            )
+          )
+        )
+    },
     '@/features/settings/extensions/extension-store': {
       ExtensionStore: ({ kind }) => {
         storeKinds.push(kind)

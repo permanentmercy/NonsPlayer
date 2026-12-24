@@ -93,12 +93,13 @@ test('mobile settings top card opens the Nons account page', async () => {
   }
 })
 
-test('mobile settings list hides Nons account, downloads and plugins entries', async () => {
+test('mobile settings list hides Nons account and downloads entries while keeping plugins', async () => {
   const view = await renderSettingsHome()
   try {
     assert.ok(view.categories.some((item) => item.text === '常规设置'))
     assert.ok(view.categories.some((item) => item.text === '下载设置'))
-    for (const hidden of ['Nons 账号', '下载管理', '插件']) {
+    assert.ok(view.categories.some((item) => item.text === '插件'))
+    for (const hidden of ['Nons 账号', '下载管理']) {
       assert.ok(!view.categories.some((item) => item.text === hidden), hidden)
     }
   } finally {
