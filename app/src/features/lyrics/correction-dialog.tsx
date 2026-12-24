@@ -7,6 +7,7 @@ import { errorText, getPlayer, nativeCall, usePlayer, type Lyrics, type Track } 
 import { isAndroid } from '@/lib/platform'
 import { reportCaughtError } from '@/lib/diagnostics'
 import { cn } from '@/lib/utils'
+import { useMusicSources } from '@/features/music/use-music-sources'
 import { automaticLyrics, type LyricCorrection } from './correction'
 import { parseLyrics } from './parse-lyrics'
 
@@ -32,9 +33,12 @@ export function LyricCorrectionContent({
   const [picking, setPicking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
+  const { statuses } = useMusicSources()
+  const hasNetease = statuses.some((item) => item.enabled && item.descriptor.source === 'netease')
+  const onlineSources: ('qq' | 'netease')[] = hasNetease ? ['qq', 'netease'] : ['qq']
   const lyricSources: ('qq' | 'netease' | 'local')[] = isAndroid()
-    ? ['qq', 'netease']
-    : ['qq', 'netease', 'local']
+    ? onlineSources
+    : [...onlineSources, 'local']
   const current = () => alive.current && getPlayer().revision === openingRevision
   useEffect(() => {
     let disposed = false

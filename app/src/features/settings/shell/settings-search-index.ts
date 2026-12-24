@@ -147,7 +147,7 @@ const groups: SearchGroup[] = [
     path: '歌词设置 / 来源',
     items: [
       ['lyrics-amll', 'AMLL DB', '歌词 逐字 TTML'],
-      ['lyrics-qq', 'QQ 音乐', '歌词 匹配 网易云']
+      ['lyrics-qq', 'QQ 音乐', '歌词 匹配 在线']
     ]
   },
   {

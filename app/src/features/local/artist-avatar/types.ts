@@ -1,6 +1,17 @@
 import type { CoverImage } from '@/features/music/types'
+import { useMusicSources } from '@/features/music/use-music-sources'
 
-export const ARTIST_AVATAR_SOURCE = 'netease'
+export function useArtistAvatarSource(): string | undefined {
+  const { preferences, statuses } = useMusicSources()
+  const supports = (item: (typeof statuses)[number]) =>
+    item.enabled &&
+    item.descriptor.capabilities.includes('search') &&
+    item.descriptor.capabilities.includes('browse')
+  const preferred = preferences?.current
+    ? statuses.find((item) => item.descriptor.source === preferences.current && supports(item))
+    : undefined
+  return (preferred ?? statuses.find(supports))?.descriptor.source
+}
 
 export type ArtistAvatarStatus = 'auto' | 'manual' | 'notFound' | 'pending' | 'default' | 'failed'
 

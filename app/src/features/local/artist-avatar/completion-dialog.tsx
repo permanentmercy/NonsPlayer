@@ -32,9 +32,9 @@ import { invalidateNativeCache } from '@/lib/runtime-cache'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { useArtistAvatarActions } from './actions'
 import {
-  ARTIST_AVATAR_SOURCE,
   artistAvatarStatusLabel,
   artistAvatarStatusTone,
+  useArtistAvatarSource,
   type ArtistAvatarItem,
   type ArtistAvatarOptions,
   type ArtistAvatarPage,
@@ -73,6 +73,8 @@ export function ArtistAvatarCompletionButton({
   onNotice: (message: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const avatarSource = useArtistAvatarSource()
+  if (!avatarSource) return null
   return (
     <>
       <ActionButton variant="outline" disabled={!isTauri()} onClick={() => setOpen(true)}>
@@ -82,6 +84,7 @@ export function ArtistAvatarCompletionButton({
       <ArtistAvatarCompletionDialog
         open={open}
         onOpenChange={setOpen}
+        source={avatarSource}
         onError={onError}
         onNotice={onNotice}
       />
@@ -92,11 +95,13 @@ export function ArtistAvatarCompletionButton({
 function ArtistAvatarCompletionDialog({
   open,
   onOpenChange,
+  source,
   onError,
   onNotice
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  source: string
   onError: (cause: unknown) => void
   onNotice: (message: string) => void
 }) {
@@ -195,7 +200,7 @@ function ArtistAvatarCompletionDialog({
         artistIds,
         all,
         keyword: all ? keyword : undefined,
-        source: ARTIST_AVATAR_SOURCE,
+        source,
         force,
         delayMs
       })

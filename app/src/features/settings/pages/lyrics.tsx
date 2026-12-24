@@ -302,7 +302,7 @@ export function LyricsPage() {
             来源
           </h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            流媒体歌曲始终在线获取歌词，依次尝试 AMLL DB、QQ 音乐、网易云音乐。
+            流媒体歌曲始终在线获取歌词，依次尝试已启用的在线歌词来源。
           </p>
         </div>
         <SettingsCard
@@ -320,7 +320,7 @@ export function LyricsPage() {
         <SettingsCard
           searchId="lyrics-qq"
           title="QQ 音乐"
-          description="匹配歌曲信息，未命中时使用网易云音乐。"
+          description="匹配歌曲信息，未命中时尝试其他可用来源。"
         >
           <Switch
             aria-label="QQ 音乐"

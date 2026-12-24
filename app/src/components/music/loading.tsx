@@ -315,7 +315,7 @@ export function MusicPageSkeleton({
   return (
     <MusicPage aria-busy="true">
       <MusicPageHeader title={title ?? (view === 'local' ? '本地音乐' : '搜索音乐')}>
-        <p>{view === 'local' ? '熟悉的收藏，随时聆听。' : '网易云音乐搜索结果'}</p>
+        <p>{view === 'local' ? '熟悉的收藏，随时聆听。' : '搜索结果'}</p>
       </MusicPageHeader>
       <div className="music-page-section-bar">
         <Skeleton className="h-9 w-64" />

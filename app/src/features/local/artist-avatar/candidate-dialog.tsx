@@ -17,7 +17,7 @@ import {
 import { invalidateNativeCache } from '@/lib/runtime-cache'
 import { errorText, nativeCall } from '@/lib/player'
 import { reportCaughtError } from '@/lib/diagnostics'
-import { ARTIST_AVATAR_SOURCE, type ArtistAvatarCandidate } from './types'
+import { useArtistAvatarSource, type ArtistAvatarCandidate } from './types'
 
 export function ArtistAvatarCandidateDialog({
   target,
@@ -36,13 +36,14 @@ export function ArtistAvatarCandidateDialog({
   const [saving, setSaving] = useState<string>()
   const [error, setError] = useState<string>()
   const generation = useRef(0)
+  const avatarSource = useArtistAvatarSource()
 
   useEffect(() => {
     const current = ++generation.current
     setCandidates([])
     setError(undefined)
     setSaving(undefined)
-    if (!target) {
+    if (!target || !avatarSource) {
       setSearching(false)
       return
     }
@@ -50,7 +51,7 @@ export function ArtistAvatarCandidateDialog({
     setSearching(true)
     void nativeCall<ArtistAvatarCandidate[]>('local_artist_avatar_candidates', {
       keyword: target.name,
-      source: ARTIST_AVATAR_SOURCE
+      source: avatarSource
     })
       .then((items) => {
         if (current === generation.current) setCandidates(items)
@@ -65,18 +66,18 @@ export function ArtistAvatarCandidateDialog({
     return () => {
       generation.current++
     }
-  }, [target?.id, target?.name])
+  }, [target?.id, target?.name, avatarSource])
 
   async function search() {
     const value = keyword.trim()
-    if (!target || !value || searching || saving) return
+    if (!target || !avatarSource || !value || searching || saving) return
     const current = ++generation.current
     setSearching(true)
     setError(undefined)
     try {
       const items = await nativeCall<ArtistAvatarCandidate[]>('local_artist_avatar_candidates', {
         keyword: value,
-        source: ARTIST_AVATAR_SOURCE
+        source: avatarSource
       })
       if (current === generation.current) setCandidates(items)
     } catch (cause) {

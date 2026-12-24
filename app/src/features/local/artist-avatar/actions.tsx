@@ -8,7 +8,7 @@ import { nativeCall } from '@/lib/player'
 import { reportCaughtError } from '@/lib/diagnostics'
 import { invalidateNativeCache } from '@/lib/runtime-cache'
 import { ArtistAvatarCandidateDialog } from './candidate-dialog'
-import { ARTIST_AVATAR_SOURCE, type ArtistAvatarProgress } from './types'
+import { useArtistAvatarSource, type ArtistAvatarProgress } from './types'
 
 interface ArtistAvatarActionsValue {
   busy: boolean
@@ -36,15 +36,16 @@ export function ArtistAvatarActionsProvider({
 }) {
   const [candidate, setCandidate] = useState<{ id: string; name: string }>()
   const [pending, setPending] = useState<string>()
+  const avatarSource = useArtistAvatarSource()
 
   async function rematch(artist: { id: string; name: string }) {
-    if (pending) return
+    if (pending || !avatarSource) return
     setPending(artist.id)
     try {
       await nativeCall<ArtistAvatarProgress>('local_artist_avatar_start', {
         artistIds: [artist.id],
         all: false,
-        source: ARTIST_AVATAR_SOURCE,
+        source: avatarSource,
         force: true
       })
       invalidateNativeCache(
