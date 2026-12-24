@@ -35,8 +35,16 @@ function readHistory(limit = 10): string[] {
 export function MusicSearch({ pageMode = false }: { pageMode?: boolean } = {}) {
   const { page, navigate } = useMusicNavigation()
   const historyLimit = pageMode ? 20 : 10
-  const { preferences, revision } = useMusicSources()
-  const source = preferences?.current
+  const { preferences, statuses, revision } = useMusicSources()
+  const activeSearchSource =
+    statuses.find(
+      (item) =>
+        item.descriptor.source === preferences?.current &&
+        item.enabled &&
+        item.descriptor.capabilities.includes('search')
+    ) ??
+    statuses.find((item) => item.enabled && item.descriptor.capabilities.includes('search'))
+  const source = activeSearchSource?.descriptor.source
   const [keyword, setKeyword] = useState(page.view === 'search' ? page.query : '')
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [history, setHistory] = useState(() => readHistory(historyLimit))

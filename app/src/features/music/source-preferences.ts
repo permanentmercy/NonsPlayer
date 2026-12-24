@@ -34,5 +34,8 @@ export function searchSources(
   const enabled = statuses
     .filter((status) => status.enabled && status.search)
     .map((status) => status.source)
-  return [...new Set([preferences.current, ...preferences.supplementary, ...enabled])]
+  const allowed = new Set(enabled)
+  return [...new Set([preferences.current, ...preferences.supplementary, ...enabled])].filter(
+    (source) => allowed.has(source)
+  )
 }

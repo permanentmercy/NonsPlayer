@@ -24,7 +24,7 @@ import { LocalPluginUpgrade } from '../extensions/local-plugin-upgrade'
 const permissionLabels: Record<string, string> = {
   'clipboard:read': '读取剪贴板文本及监听变化',
   secrets: '管理插件自己的系统凭据',
-  'account:credentials': '敏感权限：读取 NonsPlayer 的网易云账户凭证',
+  'account:credentials': '敏感权限：读取 NonsPlayer 的音乐账号凭证',
   'music:metadata': '读取音乐来源的公开音乐信息',
   'music:library': '读取当前账号的音乐库、收藏和听歌记录',
   'music:write': '敏感权限：更改当前账号的收藏、歌单和推荐',
@@ -473,7 +473,7 @@ export function PluginsPage({ initialPluginId }: { initialPluginId?: string } = 
                       className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive"
                     >
                       此插件可以读取当前账号的登录
-                      Cookie，并以你的账号身份请求网易云服务。请仅授权你信任的插件。
+                      Cookie，并以你的账号身份请求对应音乐来源服务。请仅授权你信任的插件。
                     </p>
                   )}
                   <p
