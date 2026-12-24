@@ -9,6 +9,31 @@ use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
 static HANDLE: OnceLock<PluginHandle<tauri::Wry>> = OnceLock::new();
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
+#[no_mangle]
+pub extern "system" fn Java_com_miaoyww_nons_NonsAndroidPlugin_initTlsVerifier<'local>(
+    mut unowned: jni::EnvUnowned<'local>,
+    _class: jni::objects::JObject<'local>,
+    context: jni::objects::JObject<'local>,
+) {
+    let outcome =
+        unowned.with_env(|env| rustls_platform_verifier::android::init_with_env(env, context));
+    match outcome.into_outcome() {
+        jni::Outcome::Ok(()) => {}
+        jni::Outcome::Err(error) => {
+            crate::infrastructure::diagnostics::warn(
+                "android.tls_verifier.init",
+                format!("rustls-platform-verifier 初始化失败: {error}"),
+            );
+        }
+        jni::Outcome::Panic(_) => {
+            crate::infrastructure::diagnostics::warn(
+                "android.tls_verifier.init",
+                "rustls-platform-verifier 初始化时发生 panic",
+            );
+        }
+    }
+}
+
 pub fn init() -> TauriPlugin<tauri::Wry> {
     Builder::new("nons-android")
         .setup(|app, api| {

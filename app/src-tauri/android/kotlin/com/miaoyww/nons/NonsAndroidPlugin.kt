@@ -56,7 +56,10 @@ class NonsAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val alias = "NonsPlayer.credentials.v1"
     private var windowLayout: AndroidWindowLayout? = null
 
+    private external fun initTlsVerifier(context: Context)
+
     override fun load(webView: WebView) {
+        initTlsVerifier(activity.applicationContext)
         activity.runOnUiThread { windowLayout = AndroidWindowLayout(activity, webView) }
     }
 
