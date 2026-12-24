@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
 
 const storageKey = 'nons-lyrics-background-speed'
 const rendererStorageKey = 'nons-lyrics-background-renderer'
+const staticStorageKey = 'nons-lyrics-background-static'
 const offsetStorageKey = 'nons-lyrics-offset-ms'
 const blurStorageKey = 'nons-lyrics-auto-blur'
 const weightStorageKey = 'nons-lyrics-font-weight'
@@ -21,6 +22,7 @@ export const defaultBackgroundSpeed = 0.5
 export const backgroundRendererValues = ['mesh-gradient', 'pixi', 'isolation', 'titanium'] as const
 export type BackgroundRendererKind = (typeof backgroundRendererValues)[number]
 export const defaultBackgroundRenderer: BackgroundRendererKind = 'mesh-gradient'
+export const defaultStaticBackground = false
 export const defaultLyricsOffsetMs = -200
 export const minLyricsFontScale = 0.7
 export const maxLyricsFontScale = 1.6
@@ -96,6 +98,7 @@ let backgroundRenderer = readChoice(
   defaultBackgroundRenderer,
   isBackgroundRenderer
 )
+let staticBackground = readBoolean(staticStorageKey, defaultStaticBackground)
 const legacyLyricsOffsetMs = readNumber(
   offsetStorageKey,
   defaultLyricsOffsetMs,
@@ -201,6 +204,7 @@ function reloadFromStorage() {
     defaultBackgroundRenderer,
     isBackgroundRenderer
   )
+  const nextStaticBackground = readBoolean(staticStorageKey, defaultStaticBackground)
   const nextLyricsOffsetMs = runsInNativeOffset
     ? lyricsOffsetMs
     : readNumber(
@@ -241,6 +245,7 @@ function reloadFromStorage() {
   if (
     nextBackgroundSpeed === backgroundSpeed &&
     nextBackgroundRenderer === backgroundRenderer &&
+    nextStaticBackground === staticBackground &&
     nextLyricsOffsetMs === lyricsOffsetMs &&
     nextAutoBlur === autoBlur &&
     nextFontWeight === fontWeight &&
@@ -255,6 +260,7 @@ function reloadFromStorage() {
     return
   backgroundSpeed = nextBackgroundSpeed
   backgroundRenderer = nextBackgroundRenderer
+  staticBackground = nextStaticBackground
   lyricsOffsetMs = nextLyricsOffsetMs
   if (!runsInNativeOffset) lyricsOffsetTarget = nextLyricsOffsetMs
   autoBlur = nextAutoBlur
@@ -273,6 +279,7 @@ if (typeof window !== 'undefined') {
   const keys = new Set([
     storageKey,
     rendererStorageKey,
+    staticStorageKey,
     offsetStorageKey,
     blurStorageKey,
     weightStorageKey,
@@ -314,6 +321,19 @@ function setBackgroundRenderer(value: BackgroundRendererKind) {
   backgroundRenderer = value
   try {
     localStorage.setItem(rendererStorageKey, value)
+  } catch (cause) {
+    reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
+
+    /* Changes still work for this session. */
+  }
+  listeners.forEach((notify) => notify())
+}
+
+function setStaticBackground(value: boolean) {
+  if (value === staticBackground) return
+  staticBackground = value
+  try {
+    localStorage.setItem(staticStorageKey, String(value))
   } catch (cause) {
     reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
 
@@ -499,6 +519,7 @@ function setDesktopLyricsSungColor(value: string) {
 export function useLyricsSettings() {
   const speed = useSyncExternalStore(subscribe, () => backgroundSpeed)
   const renderer = useSyncExternalStore(subscribe, () => backgroundRenderer)
+  const isStatic = useSyncExternalStore(subscribe, () => staticBackground)
   const offset = useSyncExternalStore(subscribe, () => lyricsOffsetMs)
   const blur = useSyncExternalStore(subscribe, () => autoBlur)
   const weight = useSyncExternalStore(subscribe, () => fontWeight)
@@ -514,6 +535,8 @@ export function useLyricsSettings() {
     setBackgroundSpeed,
     backgroundRenderer: renderer,
     setBackgroundRenderer,
+    staticBackground: isStatic,
+    setStaticBackground,
     lyricsOffsetMs: offset,
     setLyricsOffsetMs,
     autoBlur: blur,
