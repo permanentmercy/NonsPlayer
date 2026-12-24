@@ -449,7 +449,7 @@ export function AdapterLoginCard({
 }
 
 export default function AccountLoginPage() {
-  const { page } = useMusicNavigation()
+  const { page, navigate } = useMusicNavigation()
   const { adapters: allAdapters, loading, error, refresh } = useAccountAdapters()
   const adapters = allAdapters.filter((item) => item.descriptor.capabilities.includes('account'))
   const [source, setSource] = useState(page.view === 'accounts' ? page.query : '')
@@ -463,7 +463,16 @@ export default function AccountLoginPage() {
   return (
     <MusicPage aria-label="音乐账号登录" className="account-login-page">
       <MusicPageHeader title="连接你的音乐">
-        <p>选择音乐来源，登录或切换保存的账号。</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>选择音乐来源，登录或切换保存的账号。</p>
+          <ActionButton
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('settings', 'adapters')}
+          >
+            适配器设置
+          </ActionButton>
+        </div>
       </MusicPageHeader>
       {error && (
         <div className="mt-6 flex items-center gap-3 text-sm text-destructive">

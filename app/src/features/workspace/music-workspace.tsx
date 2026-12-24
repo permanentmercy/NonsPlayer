@@ -812,6 +812,7 @@ export function MusicWorkspace({
                           ) : (view === 'discover' || view === 'library') &&
                             !supportsMusicPage(currentStatus?.descriptor, view) ? (
                             <MusicPage>
+                              {view === 'library' && <AggregateSection onError={onError} />}
                               <p role="status" className="py-6 text-sm text-muted-foreground">
                                 {view === 'library' &&
                                 currentStatus?.descriptor.capabilities.includes('mediaLibrary')
@@ -819,21 +820,30 @@ export function MusicWorkspace({
                                       currentSource ?? '',
                                       sources.statuses.map((value) => value.descriptor)
                                     )} 已移至媒体库，请在那里浏览。`
-                                  : `此适配器未提供${view === 'library' ? '音乐库' : '发现'}页面，请选择其他账号。`}
+                                  : view === 'library'
+                                    ? '当前来源未提供在线音乐库，仍可正常使用聚合歌单。'
+                                    : '当前来源未提供发现页面，请切换到其他来源。'}
                               </p>
-                              {view === 'library' &&
-                                currentStatus?.descriptor.capabilities.includes('mediaLibrary') && (
-                                  <ActionButton
-                                    variant="outline"
-                                    className="mr-2"
-                                    onClick={() => navigate('local')}
-                                  >
-                                    打开媒体库
-                                  </ActionButton>
-                                )}
-                              <ActionButton variant="outline" onClick={() => navigate('accounts')}>
-                                选择音乐来源
-                              </ActionButton>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {view === 'library' &&
+                                  currentStatus?.descriptor.capabilities.includes('mediaLibrary') && (
+                                    <ActionButton
+                                      variant="outline"
+                                      onClick={() => navigate('local')}
+                                    >
+                                      打开媒体库
+                                    </ActionButton>
+                                  )}
+                                <ActionButton variant="outline" onClick={() => navigate('accounts')}>
+                                  选择音乐来源
+                                </ActionButton>
+                                <ActionButton
+                                  variant="outline"
+                                  onClick={() => navigate('settings', 'adapters')}
+                                >
+                                  适配器设置
+                                </ActionButton>
+                              </div>
                             </MusicPage>
                           ) : view === 'discover' ? (
                             <Suspense
