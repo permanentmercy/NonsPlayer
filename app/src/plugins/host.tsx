@@ -16,7 +16,6 @@ import {
 import { convertFileSrc, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { errorText, nativeCall } from '@/lib/player'
-import { isAndroid } from '@/lib/platform'
 import * as sdk from './sdk'
 import { useMusicNavigation } from '@/features/workspace/music-navigation'
 import { installBridge } from './bridge'
@@ -96,7 +95,7 @@ export function PluginProvider({ children }: { children: ReactNode }) {
   navigation.current = navigate
   const [registry, setRegistry] = useState<Registry>({ plugins: [], loaded: new Map() })
   useEffect(() => {
-    if (!isTauri() || isAndroid()) return
+    if (!isTauri()) return
     let disposed = false
     let serial = 0
     const loaded = new Map<string, Loaded>()

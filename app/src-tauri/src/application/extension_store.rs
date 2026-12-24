@@ -216,8 +216,6 @@ impl Entry {
             } else {
                 UNFINISHED
             })
-        } else if cfg!(target_os = "android") {
-            Some("请在桌面应用中安装扩展")
         } else if bundled && self.kind == Kind::Adapter {
             Some("随包适配器暂不支持在运行时替换")
         } else if self.fields.get("installable").and_then(Value::as_bool) == Some(false) {
@@ -1123,9 +1121,6 @@ fn plugin_review_warnings(manifest: &crate::plugins::manifest::Manifest) -> Vec<
     warnings
 }
 fn require_desktop_installation() -> AppResult<()> {
-    #[cfg(target_os = "android")]
-    return Err("请在桌面应用中安装扩展".into());
-    #[cfg(not(target_os = "android"))]
     Ok(())
 }
 fn network_error(error: reqwest::Error, artifact: bool) -> String {
