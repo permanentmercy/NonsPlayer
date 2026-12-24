@@ -244,12 +244,6 @@ export function ExtensionStore({
         </div>
       </div>
       <ExtensionProxyCard />
-      {state.index && (
-        <p className="break-all text-xs leading-normal text-muted-foreground">
-          当前索引：{state.index.source === 'github' ? 'GitHub meta' : 'CDN'} · {state.index.url}
-          {state.index.generatedAt ? ` · ${state.index.generatedAt}` : ''}
-        </p>
-      )}
       <ErrorNotice error={state.error} />
       {state.error && !state.review && (
         <Button
