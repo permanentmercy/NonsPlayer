@@ -1,7 +1,7 @@
 import { reportCaughtError } from '@/lib/diagnostics'
 import { memo, Suspense, lazy, useEffect } from 'react'
 import { isAndroid } from '@/lib/platform'
-import { supportsMusicPage } from '@/features/music/source-capabilities'
+import { resolveActiveSource, supportsMusicPage } from '@/features/music/source-capabilities'
 import { MusicPage } from '@/components/music/music-page'
 import { MusicPageSkeleton, LibraryPageSkeleton } from '@/components/music/loading'
 import { ActionButton } from '@/components/music/action-button'
@@ -100,8 +100,14 @@ export const TabRootSlot = memo(function TabRootSlot({
   const useMobileLibrary = isAndroid()
   const { page, navigate } = useMusicNavigation()
   const sources = useMusicSources()
-  const currentSource = sources.preferences?.current
-  const currentStatus = sources.statuses.find((item) => item.descriptor.source === currentSource)
+  const activePage = v === 'discover' || v === 'library' ? v : undefined
+  const currentStatus = resolveActiveSource(
+    sources.statuses,
+    sources.preferences?.current,
+    activePage
+  )
+  const currentSource = currentStatus?.descriptor.source ?? sources.preferences?.current
+  const hasEnabledSource = sources.statuses.some((item) => item.enabled)
 
   if (v === 'local') {
     return (
@@ -126,7 +132,7 @@ export const TabRootSlot = memo(function TabRootSlot({
   }
 
   if (v === 'discover' || v === 'library') {
-    if (isTauri() && (!currentSource || !currentStatus?.enabled)) {
+    if (isTauri() && (!currentStatus || !currentStatus.enabled)) {
       return sources.loading && !sources.error ? (
         v === 'library' ? (
           <LibraryPageSkeleton />
@@ -136,10 +142,12 @@ export const TabRootSlot = memo(function TabRootSlot({
       ) : (
         <MusicPage>
           {v === 'library' && <AggregateSection onError={onError} />}
-          <p role="status" className="py-6 text-sm text-muted-foreground">
-            {currentSource
-              ? '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'
-              : '正在读取音乐来源…'}
+          <p role="status" className="py-4 text-sm text-muted-foreground">
+            {!currentSource && sources.loading
+              ? '正在读取音乐来源…'
+              : hasEnabledSource
+                ? '当前已启用来源未提供在线音乐库，仍可正常使用聚合歌单与媒体库。'
+                : '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton variant="outline" onClick={() => navigate('accounts')}>

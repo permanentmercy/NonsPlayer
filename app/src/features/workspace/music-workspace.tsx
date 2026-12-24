@@ -1,6 +1,6 @@
 import AggregatePage, { AggregateSection } from '@/features/aggregate/aggregate-page'
 import { reportCaughtError } from '@/lib/diagnostics'
-import { supportsMusicPage } from '@/features/music/source-capabilities'
+import { resolveActiveSource, supportsMusicPage } from '@/features/music/source-capabilities'
 import { ListFindProvider } from '@/components/music/list-find'
 import { MusicPageSkeleton, LibraryPageSkeleton } from '@/components/music/loading'
 import { usePlaybackShortcuts } from '@/features/playback/shortcuts/use-playback-shortcuts'
@@ -180,8 +180,14 @@ export function MusicWorkspace({
     onDismiss: closeListSearch
   })
   const sources = useMusicSources()
-  const currentSource = sources.preferences?.current
-  const currentStatus = sources.statuses.find((item) => item.descriptor.source === currentSource)
+  const activePage = view === 'discover' || view === 'library' ? view : undefined
+  const currentStatus = resolveActiveSource(
+    sources.statuses,
+    sources.preferences?.current,
+    activePage
+  )
+  const currentSource = currentStatus?.descriptor.source ?? sources.preferences?.current
+  const hasEnabledSource = sources.statuses.some((item) => item.enabled)
   const previousPage = useRef(page)
   useEffect(() => {
     if (previousPage.current !== page) {
@@ -778,7 +784,7 @@ export function MusicWorkspace({
                             </Suspense>
                           ) : (view === 'discover' || view === 'library') &&
                             isTauri() &&
-                            (!currentSource || !currentStatus?.enabled) ? (
+                            (!currentStatus || !currentStatus.enabled) ? (
                             sources.loading && !sources.error ? (
                               view === 'library' ? (
                                 <LibraryPageSkeleton />
@@ -788,10 +794,12 @@ export function MusicWorkspace({
                             ) : (
                               <MusicPage>
                                 {view === 'library' && <AggregateSection onError={onError} />}
-                                <p role="status" className="py-6 text-sm text-muted-foreground">
-                                  {currentSource
-                                    ? '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'
-                                    : '正在读取音乐来源…'}
+                                <p role="status" className="py-4 text-sm text-muted-foreground">
+                                  {!currentSource && sources.loading
+                                    ? '正在读取音乐来源…'
+                                    : hasEnabledSource
+                                      ? '当前已启用来源未提供在线音乐库，仍可正常使用聚合歌单与媒体库。'
+                                      : '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                   <ActionButton

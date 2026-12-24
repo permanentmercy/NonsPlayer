@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { ComboboxContent, ComboboxItem, ComboboxList } from '@/components/ui/combobox'
 import { useMusicNavigation } from '@/features/workspace/music-navigation'
+import { useResourceProviders } from '@/features/music/resource-providers'
+import { resolveSearchSource } from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { musicClient } from '@/features/music/client'
 
@@ -36,15 +38,8 @@ export function MusicSearch({ pageMode = false }: { pageMode?: boolean } = {}) {
   const { page, navigate } = useMusicNavigation()
   const historyLimit = pageMode ? 20 : 10
   const { preferences, statuses, revision } = useMusicSources()
-  const activeSearchSource =
-    statuses.find(
-      (item) =>
-        item.descriptor.source === preferences?.current &&
-        item.enabled &&
-        item.descriptor.capabilities.includes('search')
-    ) ??
-    statuses.find((item) => item.enabled && item.descriptor.capabilities.includes('search'))
-  const source = activeSearchSource?.descriptor.source
+  const { providers } = useResourceProviders()
+  const source = resolveSearchSource(statuses, preferences?.current, providers)
   const [keyword, setKeyword] = useState(page.view === 'search' ? page.query : '')
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [history, setHistory] = useState(() => readHistory(historyLimit))

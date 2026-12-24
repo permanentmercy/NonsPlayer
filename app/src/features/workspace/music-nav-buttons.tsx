@@ -2,7 +2,11 @@ import { Button } from '@/components/ui/button'
 import { Compass, HardDrive, Library, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { useResourceProviders } from '@/features/music/resource-providers'
-import { supportsMusicPage } from '@/features/music/source-capabilities'
+import {
+  hasSearchCapability,
+  resolveActiveSource,
+  supportsMusicPage
+} from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { preloadTabRoot } from '@/features/mobile/tab-root-slot'
 import { useMusicNavigation, type MusicView } from './music-navigation'
@@ -44,16 +48,12 @@ function isSelected(view: MusicView, current: MusicView, mobile = false) {
 export function MusicNavButtons({ mobile = false }: { mobile?: boolean } = {}) {
   const sources = useMusicSources()
   const { providers } = useResourceProviders()
-  const current = sources.statuses.find(
-    (item) => item.descriptor.source === sources.preferences?.current && item.enabled
+  const current = resolveActiveSource(
+    sources.statuses,
+    sources.preferences?.current,
+    'discover'
   )
-  const hasSearch =
-    sources.statuses.some(
-      (item) => item.enabled && item.descriptor.capabilities.includes('search')
-    ) ||
-    providers.some(
-      (provider) => provider.enabled && provider.descriptor.searchPlatforms.length > 0
-    )
+  const hasSearch = hasSearchCapability(sources.statuses, providers)
   const { page, navigate } = useMusicNavigation()
   const pages = mobile ? mobilePages : desktopPages
   return pages

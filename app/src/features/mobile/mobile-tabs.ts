@@ -1,6 +1,10 @@
 import { useRef } from 'react'
 import { useResourceProviders } from '@/features/music/resource-providers'
-import { supportsMusicPage } from '@/features/music/source-capabilities'
+import {
+  hasSearchCapability,
+  resolveActiveSource,
+  supportsMusicPage
+} from '@/features/music/source-capabilities'
 import { useMusicSources } from '@/features/music/use-music-sources'
 import { useMusicNavigation, type MusicView } from '@/features/workspace/music-navigation'
 
@@ -44,16 +48,12 @@ export function useMobileTabs(): { tabs: MobileTab[]; active: MobileTabId } {
   const sources = useMusicSources()
   const { providers } = useResourceProviders()
   const { page } = useMusicNavigation()
-  const current = sources.statuses.find(
-    (item) => item.descriptor.source === sources.preferences?.current && item.enabled
+  const current = resolveActiveSource(
+    sources.statuses,
+    sources.preferences?.current,
+    'discover'
   )
-  const hasSearch =
-    sources.statuses.some(
-      (item) => item.enabled && item.descriptor.capabilities.includes('search')
-    ) ||
-    providers.some(
-      (provider) => provider.enabled && provider.descriptor.searchPlatforms.length > 0
-    )
+  const hasSearch = hasSearchCapability(sources.statuses, providers)
   const supported = (id: MobileTabId) => {
     if (id === 'library' || id === 'local') return true
     if (id === 'search') return hasSearch
