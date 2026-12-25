@@ -400,7 +400,16 @@ export function PluginsPage({ initialPluginId }: { initialPluginId?: string } = 
                     size="icon-sm"
                     aria-label={`重新加载 ${plugin.manifest.name}`}
                     title="重新加载"
-                    onClick={() => void action(plugin.manifest.id, 'reload')}
+                    onClick={() =>
+                      void run(async () => {
+                        await nativeCall('plugin_discover')
+                        await nativeCall('plugin_action', {
+                          id: plugin.manifest.id,
+                          action: 'reload',
+                          confirmed: false
+                        })
+                      })
+                    }
                   >
                     <RotateCw aria-hidden="true" />
                   </Button>
