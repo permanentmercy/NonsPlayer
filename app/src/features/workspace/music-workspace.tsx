@@ -13,12 +13,10 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { ErrorNotice } from '@/components/error-notice'
 import { invalidateNativeCache } from '@/lib/runtime-cache'
 import { FullscreenPlayer } from '@/features/lyrics/fullscreen-player'
-import { restoreDesktopLyrics } from '@/features/desktop-lyrics/state'
 import { connectPlayer, errorText, nativeCall, usePlayer } from '@/lib/player'
 import { ActionButton } from '@/components/music/action-button'
 import { MusicPage } from '@/components/music/music-page'
-import { PlaybackBar } from '@/features/playback/bar/playback-bar'
-import { PersistentPlaybackBar } from '@/features/playback/bar/persistent-playback-bar'
+import { MobilePlaybackBar } from '@/features/playback/bar/mobile-playback-bar'
 import { usePlaybackBarMode } from '@/features/playback/bar/use-playback-bar-mode'
 import type { PlaybackNoticeMessage } from '@/features/playback/bar/playback-notice'
 import { useMusicNavigation } from '@/features/workspace/music-navigation'
@@ -56,6 +54,14 @@ import { mobileTabOrder, swipeTargets, useMobileTabs } from '@/features/mobile/m
 import { useMobileBatchActive } from '@/features/mobile/mobile-batch-state'
 
 const PerformanceProbe = lazy(() => import('@/features/performance/performance-probe'))
+const DesktopPlaybackBar = lazy(() =>
+  import('@/features/playback/bar/playback-bar').then((mod) => ({ default: mod.PlaybackBar }))
+)
+const DesktopPersistentPlaybackBar = lazy(() =>
+  import('@/features/playback/bar/persistent-playback-bar').then((mod) => ({
+    default: mod.PersistentPlaybackBar
+  }))
+)
 const MediaLibraryPage = lazy(() => import('@/features/media-library/media-library-page'))
 const LocalPlaylistPage = lazy(() => import('@/features/local/local-playlist-page'))
 const SearchPage = lazy(() => import('@/features/search/search-page'))
@@ -103,6 +109,7 @@ function WorkspacePageLayer({
   children: React.ReactNode
 }) {
   const isPresent = useIsPresent()
+  const [animating, setAnimating] = useState(false)
   const pageZ = isAndroid()
     ? isPresent
       ? direction === 'pop'
@@ -121,9 +128,11 @@ function WorkspacePageLayer({
       animate={animate}
       exit={exit}
       transition={transition}
+      onAnimationStart={() => setAnimating(true)}
+      onAnimationComplete={() => setAnimating(false)}
       style={{
         zIndex: pageZ,
-        willChange
+        willChange: animating ? willChange : undefined
       }}
     >
       {children}
@@ -329,9 +338,10 @@ export function MusicWorkspace({
   }, [onError])
 
   useEffect(() => {
-    void restoreDesktopLyrics().catch((cause) =>
-      reportCaughtError('app/src/features/workspace/music-workspace.tsx', cause)
-    )
+    if (isAndroid()) return
+    void import('@/features/desktop-lyrics/state')
+      .then(({ restoreDesktopLyrics }) => restoreDesktopLyrics())
+      .catch((cause) => reportCaughtError('app/src/features/workspace/music-workspace.tsx', cause))
   }, [])
 
   useEffect(() => {
@@ -425,6 +435,7 @@ export function MusicWorkspace({
 
   const { tabs: mobileTabs } = useMobileTabs()
   const mobileBatchActive = useMobileBatchActive()
+  const [pagerAnimating, setPagerAnimating] = useState(false)
   // If an online-only tab (discover/search) becomes hidden after disabling its adapter,
   // automatically redirect back to the always-available library (aggregate playlists) view.
   useEffect(() => {
@@ -515,318 +526,312 @@ export function MusicWorkspace({
                   inert={nowPlaying}
                   style={nowPlaying ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
                 >
-                <main
-                  id="music-content"
-                  className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-                  aria-label="音乐工作区"
-                  style={
-                    isAndroid() ? { isolation: 'isolate', zIndex: SURFACE_Z.pager } : undefined
-                  }
-                >
-                  {isAndroid() && (
-                    <motion.div
-                      className="relative flex min-h-0 flex-1 flex-col"
-                      initial={false}
-                      animate={{
-                        x:
-                          pagerVisible || view === 'settings' || motionMode === 'off'
-                            ? 0
-                            : motionMode === 'low'
-                              ? '-12%'
-                              : '-26%'
-                      }}
-                      transition={pagePushTransition(motionMode, direction === 'pop')}
-                      style={{
-                        willChange: motionMode === 'off' ? undefined : 'transform',
-                        contain: 'layout paint'
-                      }}
-                    >
-                      <TabPager
-                        tabs={pagerTabs}
-                        activeIndex={Math.max(0, pagerIndex)}
-                        visible={pagerVisible}
-                        renderTab={renderTabRoot}
-                      />
+                  <main
+                    id="music-content"
+                    className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                    aria-label="音乐工作区"
+                    style={
+                      isAndroid() ? { isolation: 'isolate', zIndex: SURFACE_Z.pager } : undefined
+                    }
+                  >
+                    {isAndroid() && (
                       <motion.div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-black"
-                        style={{ zIndex: SURFACE_Z.pagerScrim }}
+                        className="relative flex min-h-0 flex-1 flex-col"
                         initial={false}
                         animate={{
-                          opacity:
-                            pagerVisible || motionMode === 'off'
+                          x:
+                            pagerVisible || view === 'settings' || motionMode === 'off'
                               ? 0
-                              : view === 'settings'
-                                ? 0.38
-                                : 0.16
+                              : motionMode === 'low'
+                                ? '-12%'
+                                : '-26%'
                         }}
                         transition={pagePushTransition(motionMode, direction === 'pop')}
-                      />
-                    </motion.div>
-                  )}
-                  {/* Secondary detail pages render inside AnimatePresence with functional
-                      variants + custom={direction} so exit ALWAYS reads live pop/push direction. */}
-                  <AnimatePresence initial={false} custom={direction}>
-                    {!pagerVisible && (
-                      <WorkspacePageLayer
-                        key={
-                          isAndroid()
-                            ? `${view}:${page.view === 'discover' && page.query === 'daily' ? 'daily' : ''}:${page.collection?.localId ?? page.collection?.id ?? ''}`
-                            : 'workspace-view'
-                        }
-                        direction={direction}
-                        className={
-                          isAndroid()
-                            ? 'absolute inset-0 flex min-h-0 min-w-0 flex-col bg-background'
-                            : 'flex min-h-0 min-w-0 flex-1 flex-col'
-                        }
-                        variants={
-                          isAndroid()
-                            ? {
-                                enter: (dir: string) => ({
-                                  x: motionMode === 'off' ? 0 : dir === 'pop' ? '-26%' : '100%'
-                                }),
-                                center: { x: 0 },
-                                exit: (dir: string) => ({
-                                  x: motionMode === 'off' ? 0 : dir === 'pop' ? '100%' : '-26%'
-                                })
-                              }
-                            : undefined
-                        }
-                        initial={isAndroid() && motionMode !== 'off' ? 'enter' : false}
-                        animate={isAndroid() ? 'center' : undefined}
-                        exit={isAndroid() && motionMode !== 'off' ? 'exit' : undefined}
-                        transition={
-                          isAndroid()
-                            ? pagePushTransition(motionMode, direction === 'pop')
-                            : { duration: 0 }
-                        }
-                        willChange={isAndroid() && motionMode !== 'off' ? 'transform' : undefined}
+                        onAnimationStart={() => setPagerAnimating(true)}
+                        onAnimationComplete={() => setPagerAnimating(false)}
+                        style={{
+                          willChange:
+                            pagerAnimating && motionMode !== 'off' ? 'transform' : undefined,
+                          contain: 'layout paint'
+                        }}
                       >
-                        {isAndroid() && motionMode !== 'off' && (
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 -left-4 w-4 bg-gradient-to-l from-black/20 to-transparent"
-                          />
-                        )}
-                        <PageErrorBoundary
-                          resetKey={`${view}:${page.query}:${page.collection?.localId ?? page.collection?.id ?? ''}`}
-                          onBack={handleBack}
+                        <TabPager
+                          tabs={pagerTabs}
+                          activeIndex={Math.max(0, pagerIndex)}
+                          visible={pagerVisible}
+                          renderTab={renderTabRoot}
+                        />
+                        <motion.div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-black"
+                          style={{ zIndex: SURFACE_Z.pagerScrim }}
+                          initial={false}
+                          animate={{
+                            opacity:
+                              pagerVisible || motionMode === 'off'
+                                ? 0
+                                : view === 'settings'
+                                  ? 0.38
+                                  : 0.16
+                          }}
+                          transition={pagePushTransition(motionMode, direction === 'pop')}
+                        />
+                      </motion.div>
+                    )}
+                    {/* Secondary detail pages render inside AnimatePresence with functional
+                      variants + custom={direction} so exit ALWAYS reads live pop/push direction. */}
+                    <AnimatePresence initial={false} custom={direction}>
+                      {!pagerVisible && (
+                        <WorkspacePageLayer
+                          key={
+                            isAndroid()
+                              ? `${view}:${page.view === 'discover' && page.query === 'daily' ? 'daily' : ''}:${page.collection?.localId ?? page.collection?.id ?? ''}`
+                              : 'workspace-view'
+                          }
+                          direction={direction}
+                          className={
+                            isAndroid()
+                              ? 'absolute inset-0 flex min-h-0 min-w-0 flex-col bg-background'
+                              : 'flex min-h-0 min-w-0 flex-1 flex-col'
+                          }
+                          variants={
+                            isAndroid()
+                              ? {
+                                  enter: (dir: string) => ({
+                                    x: motionMode === 'off' ? 0 : dir === 'pop' ? '-26%' : '100%'
+                                  }),
+                                  center: { x: 0 },
+                                  exit: (dir: string) => ({
+                                    x: motionMode === 'off' ? 0 : dir === 'pop' ? '100%' : '-26%'
+                                  })
+                                }
+                              : undefined
+                          }
+                          initial={isAndroid() && motionMode !== 'off' ? 'enter' : false}
+                          animate={isAndroid() ? 'center' : undefined}
+                          exit={isAndroid() && motionMode !== 'off' ? 'exit' : undefined}
+                          transition={
+                            isAndroid()
+                              ? pagePushTransition(motionMode, direction === 'pop')
+                              : { duration: 0 }
+                          }
+                          willChange={isAndroid() && motionMode !== 'off' ? 'transform' : undefined}
                         >
-                          {isAndroid() && !primaryPage && (
-                            <MobilePageHeader
-                              title={
-                                page.view === 'settings'
-                                  ? (settingsSection?.label ?? '设置')
-                                  : page.view === 'search'
-                                    ? '搜索'
-                                    : (page.collection?.name ??
-                                      (
-                                        {
-                                          accounts: '音乐账号',
-                                          queue: '播放队列',
-                                          discover: page.query === 'daily' ? '每日推荐' : '发现',
-                                          local: '媒体库',
-                                          'local-artist': '艺人',
-                                          'local-album': '专辑',
-                                          'local-playlist': '歌单',
-                                          'aggregate-playlist': '聚合歌单',
-                                          'streaming-playlist': '歌单'
-                                        } as Record<string, string>
-                                      )[page.view] ??
-                                      '音乐')
-                              }
-                              description={
-                                page.view === 'settings'
-                                  ? (settingsSection?.description ?? '个性化与全局设置')
-                                  : undefined
-                              }
-                              onBack={handleBack}
-                              search={
-                                canSearchList
-                                  ? {
-                                      open: listSearchOpen,
-                                      query: listQuery,
-                                      onOpen: () => setListSearchOpen(true),
-                                      onClose: closeListSearch,
-                                      onChange: setListQuery
-                                    }
-                                  : undefined
-                              }
+                          {isAndroid() && motionMode !== 'off' && (
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-y-0 -left-4 w-4 bg-gradient-to-l from-black/20 to-transparent"
                             />
                           )}
-                          {!isTauri() && (
-                            <p
-                              role="status"
-                              className="border-b border-border bg-muted/50 px-8 py-3 text-sm text-muted-foreground"
-                            >
-                              这是界面预览。播放、搜索和导入功能需要在桌面应用中使用。
-                            </p>
-                          )}
-                          {view === 'local' || view === 'local-artist' || view === 'local-album' ? (
-                            <Suspense fallback={<MusicPageSkeleton view="local" />}>
-                              <MediaLibraryPage
-                                refresh={refresh}
-                                importing={importing}
-                                onImport={() => void importMusic(false)}
-                                onError={onError}
-                                onNotice={showNotice}
+                          <PageErrorBoundary
+                            resetKey={`${view}:${page.query}:${page.collection?.localId ?? page.collection?.id ?? ''}`}
+                            onBack={handleBack}
+                          >
+                            {isAndroid() && !primaryPage && (
+                              <MobilePageHeader
+                                title={
+                                  page.view === 'settings'
+                                    ? (settingsSection?.label ?? '设置')
+                                    : page.view === 'search'
+                                      ? '搜索'
+                                      : (page.collection?.name ??
+                                        (
+                                          {
+                                            accounts: '音乐账号',
+                                            queue: '播放队列',
+                                            discover: page.query === 'daily' ? '每日推荐' : '发现',
+                                            local: '媒体库',
+                                            'local-artist': '艺人',
+                                            'local-album': '专辑',
+                                            'local-playlist': '歌单',
+                                            'aggregate-playlist': '聚合歌单',
+                                            'streaming-playlist': '歌单'
+                                          } as Record<string, string>
+                                        )[page.view] ??
+                                        '音乐')
+                                }
+                                description={
+                                  page.view === 'settings'
+                                    ? (settingsSection?.description ?? '个性化与全局设置')
+                                    : undefined
+                                }
+                                onBack={handleBack}
+                                search={
+                                  canSearchList
+                                    ? {
+                                        open: listSearchOpen,
+                                        query: listQuery,
+                                        onOpen: () => setListSearchOpen(true),
+                                        onClose: closeListSearch,
+                                        onChange: setListQuery
+                                      }
+                                    : undefined
+                                }
                               />
-                            </Suspense>
-                          ) : view === 'local-playlist' && page.collection?.localId ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton view="collection" collection={page.collection} />
-                              }
-                            >
-                              <LocalPlaylistPage
+                            )}
+                            {!isTauri() && (
+                              <p
+                                role="status"
+                                className="border-b border-border bg-muted/50 px-8 py-3 text-sm text-muted-foreground"
+                              >
+                                这是界面预览。播放、搜索和导入功能需要在桌面应用中使用。
+                              </p>
+                            )}
+                            {view === 'local' ||
+                            view === 'local-artist' ||
+                            view === 'local-album' ? (
+                              <Suspense fallback={<MusicPageSkeleton view="local" />}>
+                                <MediaLibraryPage
+                                  refresh={refresh}
+                                  importing={importing}
+                                  onImport={() => void importMusic(false)}
+                                  onError={onError}
+                                  onNotice={showNotice}
+                                />
+                              </Suspense>
+                            ) : view === 'local-playlist' && page.collection?.localId ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPageSkeleton
+                                    view="collection"
+                                    collection={page.collection}
+                                  />
+                                }
+                              >
+                                <LocalPlaylistPage
+                                  key={page.collection.localId}
+                                  collection={page.collection}
+                                  refresh={refresh}
+                                  onError={onError}
+                                  onNotice={showNotice}
+                                />
+                              </Suspense>
+                            ) : view === 'aggregate-playlist' && page.collection?.localId ? (
+                              <AggregatePage
                                 key={page.collection.localId}
-                                collection={page.collection}
-                                refresh={refresh}
+                                id={page.collection.localId}
                                 onError={onError}
                                 onNotice={showNotice}
                               />
-                            </Suspense>
-                          ) : view === 'aggregate-playlist' && page.collection?.localId ? (
-                            <AggregatePage
-                              key={page.collection.localId}
-                              id={page.collection.localId}
-                              onError={onError}
-                              onNotice={showNotice}
-                            />
-                          ) : view === 'streaming-playlist' && page.collection?.reference ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton view="collection" collection={page.collection} />
-                              }
-                            >
-                              <StreamingPlaylistPage
-                                key={JSON.stringify(page.collection.reference)}
-                                collection={page.collection}
-                                onError={onError}
-                                onNotice={showNotice}
-                              />
-                            </Suspense>
-                          ) : view === 'artist-choice' && page.collection ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton view="collection" collection={page.collection} />
-                              }
-                            >
-                              <ArtistChoicePage collection={page.collection} />
-                            </Suspense>
-                          ) : page.collection?.reference &&
-                            ['artist', 'album', 'collection'].includes(view) ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton view="collection" collection={page.collection} />
-                              }
-                            >
-                              <EntityPage
-                                key={JSON.stringify(page.collection.reference)}
-                                collection={page.collection}
-                                onError={onError}
-                                onNotice={showNotice}
-                              />
-                            </Suspense>
-                          ) : (view === 'artist' || view === 'album') && page.collection ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton view="collection" collection={page.collection} />
-                              }
-                            >
-                              {view === 'artist' ? (
-                                <ArtistPage
-                                  key={page.collection.id}
+                            ) : view === 'streaming-playlist' && page.collection?.reference ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPageSkeleton
+                                    view="collection"
+                                    collection={page.collection}
+                                  />
+                                }
+                              >
+                                <StreamingPlaylistPage
+                                  key={JSON.stringify(page.collection.reference)}
                                   collection={page.collection}
                                   onError={onError}
                                   onNotice={showNotice}
                                 />
-                              ) : (
-                                <AlbumPage
-                                  key={page.collection.id}
+                              </Suspense>
+                            ) : view === 'artist-choice' && page.collection ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPageSkeleton
+                                    view="collection"
+                                    collection={page.collection}
+                                  />
+                                }
+                              >
+                                <ArtistChoicePage collection={page.collection} />
+                              </Suspense>
+                            ) : page.collection?.reference &&
+                              ['artist', 'album', 'collection'].includes(view) ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPageSkeleton
+                                    view="collection"
+                                    collection={page.collection}
+                                  />
+                                }
+                              >
+                                <EntityPage
+                                  key={JSON.stringify(page.collection.reference)}
                                   collection={page.collection}
                                   onError={onError}
                                   onNotice={showNotice}
                                 />
-                              )}
-                            </Suspense>
-                          ) : view === 'accounts' ? (
-                            <Suspense fallback={<MusicPageSkeleton view="accounts" />}>
-                              <AccountLoginPage />
-                            </Suspense>
-                          ) : view === 'tools' ? (
-                            <ToolsPage />
-                          ) : view === 'plugin' ? (
-                            <MusicPage>
-                              <PluginPageHost path={page.query} />
-                            </MusicPage>
-                          ) : view === 'queue' ? (
-                            <QueuePage key={queueVisit} onError={onError} />
-                          ) : view === 'settings' ? (
-                            <Suspense
-                              fallback={
-                                <MusicPage>
-                                  <p role="status">正在加载设置…</p>
-                                </MusicPage>
-                              }
-                            >
-                              <SettingsPage />
-                            </Suspense>
-                          ) : view === 'search' ? (
-                            <Suspense
-                              fallback={<MusicPageSkeleton view="search" title={page.query} />}
-                            >
-                              <SearchPage
-                                key={isAndroid() ? 'mobile-search' : page.query}
-                                onError={onError}
-                                onNotice={showNotice}
-                              />
-                            </Suspense>
-                          ) : (view === 'discover' || view === 'library') &&
-                            isTauri() &&
-                            (!currentStatus || !currentStatus.enabled) ? (
-                            sources.loading && !sources.error ? (
-                              view === 'library' ? (
-                                <LibraryPageSkeleton />
-                              ) : (
-                                <MusicPageSkeleton view="discover" />
-                              )
-                            ) : (
+                              </Suspense>
+                            ) : (view === 'artist' || view === 'album') && page.collection ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPageSkeleton
+                                    view="collection"
+                                    collection={page.collection}
+                                  />
+                                }
+                              >
+                                {view === 'artist' ? (
+                                  <ArtistPage
+                                    key={page.collection.id}
+                                    collection={page.collection}
+                                    onError={onError}
+                                    onNotice={showNotice}
+                                  />
+                                ) : (
+                                  <AlbumPage
+                                    key={page.collection.id}
+                                    collection={page.collection}
+                                    onError={onError}
+                                    onNotice={showNotice}
+                                  />
+                                )}
+                              </Suspense>
+                            ) : view === 'accounts' ? (
+                              <Suspense fallback={<MusicPageSkeleton view="accounts" />}>
+                                <AccountLoginPage />
+                              </Suspense>
+                            ) : view === 'tools' ? (
+                              <ToolsPage />
+                            ) : view === 'plugin' ? (
                               <MusicPage>
-                                {view === 'library' && <AggregateSection onError={onError} />}
-                                <p role="status" className="py-4 text-sm text-muted-foreground">
-                                  {!currentSource && sources.loading
-                                    ? '正在读取音乐来源…'
-                                    : hasEnabledSource
-                                      ? '当前已启用来源未提供在线音乐库，仍可正常使用聚合歌单与媒体库。'
-                                      : '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <ActionButton
-                                    variant="outline"
-                                    onClick={() => navigate('accounts')}
-                                  >
-                                    选择音乐来源
-                                  </ActionButton>
-                                  <ActionButton
-                                    variant="outline"
-                                    onClick={() => navigate('settings', 'adapters')}
-                                  >
-                                    适配器设置
-                                  </ActionButton>
-                                </div>
+                                <PluginPageHost path={page.query} />
                               </MusicPage>
-                            )
-                          ) : (view === 'discover' || view === 'library') &&
-                            !supportsMusicPage(currentStatus?.descriptor, view) ? (
-                            <MusicPage>
-                              {view === 'library' ? (
-                                <AggregateSection onError={onError} />
+                            ) : view === 'queue' ? (
+                              <QueuePage key={queueVisit} onError={onError} />
+                            ) : view === 'settings' ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPage>
+                                    <p role="status">正在加载设置…</p>
+                                  </MusicPage>
+                                }
+                              >
+                                <SettingsPage />
+                              </Suspense>
+                            ) : view === 'search' ? (
+                              <Suspense
+                                fallback={<MusicPageSkeleton view="search" title={page.query} />}
+                              >
+                                <SearchPage
+                                  key={isAndroid() ? 'mobile-search' : page.query}
+                                  onError={onError}
+                                  onNotice={showNotice}
+                                />
+                              </Suspense>
+                            ) : (view === 'discover' || view === 'library') &&
+                              isTauri() &&
+                              (!currentStatus || !currentStatus.enabled) ? (
+                              sources.loading && !sources.error ? (
+                                view === 'library' ? (
+                                  <LibraryPageSkeleton />
+                                ) : (
+                                  <MusicPageSkeleton view="discover" />
+                                )
                               ) : (
-                                <>
-                                  <p role="status" className="py-6 text-sm text-muted-foreground">
-                                    当前来源未提供发现页面，请切换到其他来源。
+                                <MusicPage>
+                                  {view === 'library' && <AggregateSection onError={onError} />}
+                                  <p role="status" className="py-4 text-sm text-muted-foreground">
+                                    {!currentSource && sources.loading
+                                      ? '正在读取音乐来源…'
+                                      : hasEnabledSource
+                                        ? '当前已启用来源未提供在线音乐库，仍可正常使用聚合歌单与媒体库。'
+                                        : '当前未启用在线音乐来源，仍可正常使用聚合歌单与本地音乐。'}
                                   </p>
                                   <div className="flex flex-wrap items-center gap-2">
                                     <ActionButton
@@ -842,93 +847,119 @@ export function MusicWorkspace({
                                       适配器设置
                                     </ActionButton>
                                   </div>
-                                </>
-                              )}
-                            </MusicPage>
-                          ) : view === 'discover' ? (
-                            <Suspense
-                              fallback={
-                                <MusicPageSkeleton
-                                  view="discover"
-                                  tracks={page.query === 'daily'}
-                                  title="每日推荐"
-                                />
-                              }
-                            >
-                              <Discovery
-                                source={currentSource}
-                                key={`${currentSource}:${sources.revision}`}
-                                onError={onError}
-                                onNotice={showNotice}
-                              />
-                            </Suspense>
-                          ) : view === 'library' || view === 'collection' ? (
-                            <Suspense
-                              fallback={
-                                view === 'library' ? (
-                                  <LibraryPageSkeleton />
+                                </MusicPage>
+                              )
+                            ) : (view === 'discover' || view === 'library') &&
+                              !supportsMusicPage(currentStatus?.descriptor, view) ? (
+                              <MusicPage>
+                                {view === 'library' ? (
+                                  <AggregateSection onError={onError} />
                                 ) : (
+                                  <>
+                                    <p role="status" className="py-6 text-sm text-muted-foreground">
+                                      当前来源未提供发现页面，请切换到其他来源。
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <ActionButton
+                                        variant="outline"
+                                        onClick={() => navigate('accounts')}
+                                      >
+                                        选择音乐来源
+                                      </ActionButton>
+                                      <ActionButton
+                                        variant="outline"
+                                        onClick={() => navigate('settings', 'adapters')}
+                                      >
+                                        适配器设置
+                                      </ActionButton>
+                                    </div>
+                                  </>
+                                )}
+                              </MusicPage>
+                            ) : view === 'discover' ? (
+                              <Suspense
+                                fallback={
                                   <MusicPageSkeleton
-                                    view="collection"
-                                    collection={page.collection}
+                                    view="discover"
+                                    tracks={page.query === 'daily'}
+                                    title="每日推荐"
                                   />
-                                )
-                              }
-                            >
-                              {isAndroid() ? (
-                                <MobileMusicLibrary
-                                  readOnly={
-                                    !currentStatus?.descriptor.capabilities.includes(
-                                      'playlistWrite'
-                                    )
-                                  }
-                                  key={
-                                    view === 'library'
-                                      ? `${currentSource}:${sources.revision}`
-                                      : undefined
-                                  }
+                                }
+                              >
+                                <Discovery
+                                  source={currentSource}
+                                  key={`${currentSource}:${sources.revision}`}
                                   onError={onError}
                                   onNotice={showNotice}
                                 />
-                              ) : (
-                                <MusicLibrary
-                                  readOnly={
-                                    !currentStatus?.descriptor.capabilities.includes(
-                                      'playlistWrite'
-                                    )
-                                  }
-                                  key={
-                                    view === 'library'
-                                      ? `${currentSource}:${sources.revision}`
-                                      : undefined
-                                  }
+                              </Suspense>
+                            ) : view === 'library' || view === 'collection' ? (
+                              <Suspense
+                                fallback={
+                                  view === 'library' ? (
+                                    <LibraryPageSkeleton />
+                                  ) : (
+                                    <MusicPageSkeleton
+                                      view="collection"
+                                      collection={page.collection}
+                                    />
+                                  )
+                                }
+                              >
+                                {isAndroid() ? (
+                                  <MobileMusicLibrary
+                                    readOnly={
+                                      !currentStatus?.descriptor.capabilities.includes(
+                                        'playlistWrite'
+                                      )
+                                    }
+                                    key={
+                                      view === 'library'
+                                        ? `${currentSource}:${sources.revision}`
+                                        : undefined
+                                    }
+                                    onError={onError}
+                                    onNotice={showNotice}
+                                  />
+                                ) : (
+                                  <MusicLibrary
+                                    readOnly={
+                                      !currentStatus?.descriptor.capabilities.includes(
+                                        'playlistWrite'
+                                      )
+                                    }
+                                    key={
+                                      view === 'library'
+                                        ? `${currentSource}:${sources.revision}`
+                                        : undefined
+                                    }
+                                    onError={onError}
+                                    onNotice={showNotice}
+                                  />
+                                )}
+                              </Suspense>
+                            ) : (
+                              <Suspense fallback={<MusicPageSkeleton view="local" />}>
+                                <MediaLibraryPage
+                                  refresh={refresh}
+                                  importing={importing}
+                                  onImport={() => void importMusic(false)}
                                   onError={onError}
                                   onNotice={showNotice}
                                 />
-                              )}
-                            </Suspense>
-                          ) : (
-                            <Suspense fallback={<MusicPageSkeleton view="local" />}>
-                              <MediaLibraryPage
-                                refresh={refresh}
-                                importing={importing}
-                                onImport={() => void importMusic(false)}
-                                onError={onError}
-                                onNotice={showNotice}
-                              />
-                            </Suspense>
-                          )}
-                        </PageErrorBoundary>
-                      </WorkspacePageLayer>
-                    )}
-                  </AnimatePresence>
-                </main>
-              </div>
+                              </Suspense>
+                            )}
+                          </PageErrorBoundary>
+                        </WorkspacePageLayer>
+                      )}
+                    </AnimatePresence>
+                  </main>
+                </div>
               </SurfaceActivityProvider>
             </TrackSearchContext.Provider>
             {barMode === 'persistent' ? (
               isAndroid() ? (
-                <PersistentPlaybackBar
+                <MobilePlaybackBar
                   notice={notice}
                   navVisible={primaryPage && !nowPlaying}
                   hidden={view === 'settings' || nowPlaying || mobileBatchActive}
@@ -937,22 +968,26 @@ export function MusicWorkspace({
                   onError={onError}
                 />
               ) : !playerVisible ? (
-                <PersistentPlaybackBar
+                <Suspense fallback={null}>
+                  <DesktopPersistentPlaybackBar
+                    notice={notice}
+                    onLyrics={() => onNowPlayingChange(true)}
+                    onQueue={openQueue}
+                    onError={onError}
+                  />
+                </Suspense>
+              ) : null
+            ) : !playerVisible &&
+              !(isAndroid() && view === 'settings') &&
+              barMode === 'collapsible' ? (
+              <Suspense fallback={null}>
+                <DesktopPlaybackBar
                   notice={notice}
                   onLyrics={() => onNowPlayingChange(true)}
                   onQueue={openQueue}
                   onError={onError}
                 />
-              ) : null
-            ) : !playerVisible &&
-              !(isAndroid() && view === 'settings') &&
-              barMode === 'collapsible' ? (
-              <PlaybackBar
-                notice={notice}
-                onLyrics={() => onNowPlayingChange(true)}
-                onQueue={openQueue}
-                onError={onError}
-              />
+              </Suspense>
             ) : null}
             {isAndroid() && <MobileNavigation visible={primaryPage} />}
           </div>

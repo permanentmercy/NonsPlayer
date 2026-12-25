@@ -754,9 +754,7 @@ export default function MediaLibraryPage({
           <>
             <MusicPageHeader title="媒体库">
               <p>
-                {providers.length > 1
-                  ? '浏览本机与已连接服务器上的音乐。'
-                  : '浏览本机上的音乐。'}
+                {providers.length > 1 ? '浏览本机与已连接服务器上的音乐。' : '浏览本机上的音乐。'}
               </p>
             </MusicPageHeader>
             {providersError && (

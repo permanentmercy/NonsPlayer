@@ -11,10 +11,7 @@ function loadSurfaceActivity(initialContextValue = true) {
   const exports = {}
   runInNewContext(
     ts.transpileModule(
-      readFileSync(
-        new URL('../src/motion/activity/surface-activity.tsx', import.meta.url),
-        'utf8'
-      ),
+      readFileSync(new URL('../src/motion/activity/surface-activity.tsx', import.meta.url), 'utf8'),
       { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }
     ).outputText,
     {

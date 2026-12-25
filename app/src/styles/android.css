@@ -638,7 +638,10 @@
   margin: 32px 0 16px;
   gap: 8px;
 }
-:root[data-platform='android'] .music-page > section[aria-label='全部歌单']:first-child .library-tabs-row {
+:root[data-platform='android']
+  .music-page
+  > section[aria-label='全部歌单']:first-child
+  .library-tabs-row {
   margin-top: 0;
 }
 :root[data-platform='android'] .library-tabs {

@@ -115,7 +115,6 @@
   display: flex;
   width: 100%;
   height: 100%;
-  will-change: transform;
 }
 .mobile-fullscreen-page {
   position: relative;
@@ -487,7 +486,8 @@
   box-sizing: border-box;
   opacity: 1;
   transform: none;
-  transition: padding-block calc(480ms * var(--motion-speed-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: padding-block calc(480ms * var(--motion-speed-scale, 1))
+    cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mobile-fullscreen-player[data-landscape-split='true'] .mobile-fullscreen-cover {
   width: min(92cqw, 92cqh, 240px);
@@ -807,8 +807,7 @@
   .timeline-elapsed,
 .mobile-fullscreen-player[data-landscape-split='true'][data-landscape-idle='true']
   .timeline-duration,
-.mobile-fullscreen-player[data-landscape-split='true'][data-landscape-idle='true']
-  .timeline-center,
+.mobile-fullscreen-player[data-landscape-split='true'][data-landscape-idle='true'] .timeline-center,
 .mobile-fullscreen-player[data-landscape-split='true'][data-landscape-idle='true']
   .now-playing-transport
   > .playback-mode-button {

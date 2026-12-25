@@ -275,5 +275,9 @@ test('settings-home omits duplicate download-manager entry while download-manage
     onSelect: (view, query) => selected.push({ view, query })
   })
   const textContent = JSON.stringify(tree)
-  assert.equal(textContent.includes('下载管理'), false, 'settings drawer must not render duplicate 下载管理 entry')
+  assert.equal(
+    textContent.includes('下载管理'),
+    false,
+    'settings drawer must not render duplicate 下载管理 entry'
+  )
 })

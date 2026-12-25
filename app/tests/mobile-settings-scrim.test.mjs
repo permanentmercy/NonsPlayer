@@ -226,7 +226,11 @@ test('a short left drag on the global scrim springs back and suppresses the trai
 
     // Trailing synthetic click right after pointerup must not close the drawer.
     app.scrim().dispatchEvent(new app.window.MouseEvent('click', { bubbles: true }))
-    assert.equal(app.dismissals.length, 0, 'sub-threshold swipe must spring back instead of closing')
+    assert.equal(
+      app.dismissals.length,
+      0,
+      'sub-threshold swipe must spring back instead of closing'
+    )
     assert.equal(app.channelAnimateCalls.length, 1)
     assert.equal(app.channelAnimateCalls[0].target, 1)
   } finally {

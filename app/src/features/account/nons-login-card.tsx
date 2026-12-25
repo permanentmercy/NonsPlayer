@@ -190,7 +190,9 @@ function NonsOAuthButtons() {
           {message}
         </p>
       ) : null}
-      {customOpen ? <CustomServerLoginDialog open={customOpen} onOpenChange={setCustomOpen} /> : null}
+      {customOpen ? (
+        <CustomServerLoginDialog open={customOpen} onOpenChange={setCustomOpen} />
+      ) : null}
     </div>
   )
 }

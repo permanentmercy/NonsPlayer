@@ -48,11 +48,7 @@ export function useMobileTabs(): { tabs: MobileTab[]; active: MobileTabId } {
   const sources = useMusicSources()
   const { providers } = useResourceProviders()
   const { page } = useMusicNavigation()
-  const current = resolveActiveSource(
-    sources.statuses,
-    sources.preferences?.current,
-    'discover'
-  )
+  const current = resolveActiveSource(sources.statuses, sources.preferences?.current, 'discover')
   const hasSearch = hasSearchCapability(sources.statuses, providers)
   const supported = (id: MobileTabId) => {
     if (id === 'library' || id === 'local') return true

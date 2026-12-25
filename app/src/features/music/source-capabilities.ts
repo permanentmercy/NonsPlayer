@@ -50,9 +50,7 @@ export function hasSearchCapability(
 ) {
   return (
     statuses.some((item) => item.enabled && item.descriptor.capabilities.includes('search')) ||
-    providers.some(
-      (provider) => provider.enabled && provider.descriptor.searchPlatforms.length > 0
-    )
+    providers.some((provider) => provider.enabled && provider.descriptor.searchPlatforms.length > 0)
   )
 }
 

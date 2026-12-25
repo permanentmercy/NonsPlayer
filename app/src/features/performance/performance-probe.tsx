@@ -64,9 +64,30 @@ export default function PerformanceProbe({ openLyrics }: { openLyrics: (open: bo
       }
       const sample = async (phase: string) => {
         await pause(2000)
+        let longTaskCount = 0
+        let maxLongTaskMs = 0
+        let observer: PerformanceObserver | undefined
+        if (typeof PerformanceObserver === 'function') {
+          try {
+            observer = new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                longTaskCount++
+                if (entry.duration > maxLongTaskMs) maxLongTaskMs = entry.duration
+              }
+            })
+            observer.observe({ type: 'longtask', buffered: false })
+          } catch {
+            /* longtask observer is optional across WebView versions. */
+          }
+        }
         await mark('phase_start', { phase })
         await pause(config.sampleSeconds * 1000)
-        await mark('phase_end', { phase })
+        observer?.disconnect()
+        await mark('phase_end', {
+          phase,
+          longTaskCount,
+          maxLongTaskMs: Math.round(maxLongTaskMs)
+        })
       }
       await sample('idle')
       for (let i = 0; i < config.audioRuns; i++) {

@@ -4,13 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { FloatingChromeSurface, shouldCommitGesture, useGesture, useMotionPolicy } from '@/motion'
 import { useAndroidViewportState } from '@/lib/android-viewport'
-import {
-  adjacentIndex,
-  nativeCall,
-  statusLabels,
-  usePlayer,
-  type Track
-} from '@/lib/player'
+import { adjacentIndex, nativeCall, statusLabels, usePlayer, type Track } from '@/lib/player'
 import { usePlaybackClockEffect } from '@/features/playback/state/use-playback-clock'
 import { ActionButton } from '@/components/music/action-button'
 import { Cover } from '@/components/music/cover'

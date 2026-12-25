@@ -46,11 +46,16 @@ function harness(writeText = async () => {}, { linked = null, onlineError } = {}
     '@/components/music/loading': { TextSkeleton: 'div' },
     '@/components/error-notice': errorNoticeModule,
     '@/components/music/cover': { Cover: 'Cover' },
+    '@/components/music/mobile-song-sheet': {
+      MobileSongMenuSheetHost: 'MobileSongMenuSheetHost'
+    },
     '@/features/local/tag-editor-dialog': { LocalTagEditorDialog: 'LocalTagEditorDialog' },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     react: {
       createContext: () => ({ Provider: 'Provider' }),
       useContext: () => ({}),
+      useCallback: (fn) => fn,
+      useMemo: (fn) => fn(),
       useState(initial) {
         const i = cursor++
         if (!(i in slots)) slots[i] = initial

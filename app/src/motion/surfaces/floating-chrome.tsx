@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { SurfaceActivityProvider } from '../activity/surface-activity'
 import { useMotionPolicy } from '../policy'
 import { SURFACE_Z } from '../tokens'
@@ -42,12 +42,11 @@ export function FloatingChromeSurface({
   children
 }: FloatingChromeSurfaceProps) {
   const { mode, tokens } = useMotionPolicy()
+  const [animating, setAnimating] = useState(false)
   const baseX = centerX ? '-50%' : 0
   const baseY = centerY ? '-50%' : offsetY
-  const hiddenTargetX =
-    mode === 'off' ? baseX : centerX ? baseX : hiddenX
-  const hiddenTargetY =
-    mode === 'off' ? baseY : centerY ? baseY : hiddenY
+  const hiddenTargetX = mode === 'off' ? baseX : centerX ? baseX : hiddenX
+  const hiddenTargetY = mode === 'off' ? baseY : centerY ? baseY : hiddenY
   const Element = as === 'nav' ? motion.nav : as === 'footer' ? motion.footer : motion.div
   return (
     <Element
@@ -69,11 +68,13 @@ export function FloatingChromeSurface({
             }
       }
       transition={tokens.islandSpring}
+      onAnimationStart={() => setAnimating(true)}
+      onAnimationComplete={() => setAnimating(false)}
       style={{
         zIndex: SURFACE_Z.floatingChrome,
         ...style,
         pointerEvents: visible ? 'auto' : 'none',
-        willChange: mode === 'off' ? undefined : 'transform, opacity'
+        willChange: animating && mode !== 'off' ? 'transform, opacity' : undefined
       }}
     >
       <SurfaceActivityProvider active={visible}>{children}</SurfaceActivityProvider>

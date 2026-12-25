@@ -212,8 +212,7 @@ export function NonsAccountSettings() {
   )
 
   if (!user) return null
-  const busy =
-    pendingBind !== null || pendingDisplay !== null || pendingLogout || pendingProfile
+  const busy = pendingBind !== null || pendingDisplay !== null || pendingLogout || pendingProfile
   const isCustom = user.provider === 'custom'
   const boundCount = user.providers.length
 
@@ -358,12 +357,7 @@ export function NonsAccountSettings() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {isCustom ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={openProfileEditor}
-              >
+              <Button variant="outline" size="sm" disabled={busy} onClick={openProfileEditor}>
                 <Pencil className="size-3.5" aria-hidden="true" />
                 编辑资料
               </Button>
@@ -381,58 +375,58 @@ export function NonsAccountSettings() {
         </div>
         {!isCustom ? (
           <div className="grid gap-3 sm:grid-cols-2">
-          {providers.map((provider) => {
-            const bound = user.providers.includes(provider.id)
-            const displayed = user.provider === provider.id
-            const canBind = !bound && boundCount === 1
-            return (
-              <div
-                key={provider.id}
-                className="flex items-center gap-3 rounded-xl border border-border px-4 py-3"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-                  <NonsOAuthProviderIcon provider={provider.id} className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    {provider.label}
+            {providers.map((provider) => {
+              const bound = user.providers.includes(provider.id)
+              const displayed = user.provider === provider.id
+              const canBind = !bound && boundCount === 1
+              return (
+                <div
+                  key={provider.id}
+                  className="flex items-center gap-3 rounded-xl border border-border px-4 py-3"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
+                    <NonsOAuthProviderIcon provider={provider.id} className="size-5" />
                   </span>
-                  {!bound && (
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {canBind ? '可绑定到当前 Nons 账号' : '请先绑定另一个平台'}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      {provider.label}
                     </span>
+                    {!bound && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {canBind ? '可绑定到当前 Nons 账号' : '请先绑定另一个平台'}
+                      </span>
+                    )}
+                  </span>
+                  {bound && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || displayed}
+                      onClick={() => void display(provider.id)}
+                    >
+                      {pendingDisplay === provider.id && (
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      {displayed ? '使用中' : '设为显示'}
+                    </Button>
                   )}
-                </span>
-                {bound && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy || displayed}
-                    onClick={() => void display(provider.id)}
-                  >
-                    {pendingDisplay === provider.id && (
-                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                    )}
-                    {displayed ? '使用中' : '设为显示'}
-                  </Button>
-                )}
-                {canBind && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void bind(provider.id)}
-                  >
-                    {pendingBind === provider.id && (
-                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                    )}
-                    绑定
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-        </div>
+                  {canBind && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void bind(provider.id)}
+                    >
+                      {pendingBind === provider.id && (
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      绑定
+                    </Button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         ) : null}
         {message ? (
           <p role="alert" className="text-sm text-destructive">
@@ -452,11 +446,7 @@ export function NonsAccountSettings() {
                 <div className="flex items-center gap-4">
                   <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
                     {profileAvatar.trim() ? (
-                      <img
-                        src={profileAvatar.trim()}
-                        alt=""
-                        className="size-full object-cover"
-                      />
+                      <img src={profileAvatar.trim()} alt="" className="size-full object-cover" />
                     ) : (
                       <UserRound className="size-7 text-muted-foreground" aria-hidden="true" />
                     )}

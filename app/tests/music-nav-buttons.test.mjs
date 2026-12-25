@@ -51,10 +51,7 @@ const source = (capabilities) => ({
 
 test('hides pages the active adapter does not support and always keeps library and local available', () => {
   const { buttons } = harness({ statuses: [source(['userLibrary'])], current: 'netease' })
-  assert.deepEqual(
-    [...buttons.map((button) => button.props.children)],
-    ['音乐库', '媒体库']
-  )
+  assert.deepEqual([...buttons.map((button) => button.props.children)], ['音乐库', '媒体库'])
   const withDiscover = harness({
     statuses: [source(['userLibrary', 'recommendations'])],
     current: 'netease'
@@ -67,7 +64,11 @@ test('hides pages the active adapter does not support and always keeps library a
 
 test('highlights the navigation entry that owns the current page', () => {
   const selected = (view, capabilities = []) => {
-    const { buttons } = harness({ statuses: [source(capabilities)], current: 'netease', page: { view } })
+    const { buttons } = harness({
+      statuses: [source(capabilities)],
+      current: 'netease',
+      page: { view }
+    })
     return buttons
       .filter((button) => button.props['aria-current'] === 'page')
       .map((button) => button.props.children)

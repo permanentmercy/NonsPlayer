@@ -1,26 +1,46 @@
 import { AggregateLibraryProvider } from '@/features/aggregate/aggregate-library'
 import { MotionPolicyProvider } from '@/motion'
-import { Titlebar } from '@/features/workspace/titlebar'
-import { AndroidTitlebar } from '@/features/workspace/android-titlebar'
 import { WelcomeTitlebar } from '@/features/onboarding/welcome-titlebar'
 import { MusicWorkspace } from '@/features/workspace/music-workspace'
 import { MusicOptionsProvider } from '@/features/playback/now-playing/music-options'
 import { MusicNavigationProvider } from '@/features/workspace/music-navigation'
 import { AccountProvider } from '@/features/account/account'
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { PluginProvider, PluginSlot } from '@/plugins/host'
 import { useAndroidWindowLayout } from '@/features/workspace/use-android-window-layout'
-import { AndroidMediaLyrics } from '@/features/lyrics/android-media-lyrics'
 import { isAndroid } from '@/lib/platform'
 import { UpdateProvider } from '@/features/updates/update-provider'
 import { DownloadProvider } from '@/features/downloads/download-provider'
 import { WelcomePage } from '@/features/onboarding/welcome-page'
 import { hasCompletedWelcome, openWelcomeEvent } from '@/features/onboarding/welcome-state'
-import { useEffect } from 'react'
-import { CloseBehaviorDialog } from '@/features/settings/general/close-behavior-dialog'
-import { GlobalSettingsScrim } from '@/features/settings/shell/global-settings-scrim'
 import { NonsAccountProvider } from '@/features/account/nons-account-store'
 import { NonsSyncProvider } from '@/features/account/nons-sync-store'
+
+// Platform-isolated shell chunks: Android never parses desktop-only chrome or dialogs,
+// and Desktop never parses Android-only media lyrics or settings scrims.
+const DesktopTitlebar = lazy(() =>
+  import('@/features/workspace/titlebar').then((mod) => ({ default: mod.Titlebar }))
+)
+const CloseBehaviorDialog = lazy(() =>
+  import('@/features/settings/general/close-behavior-dialog').then((mod) => ({
+    default: mod.CloseBehaviorDialog
+  }))
+)
+const AndroidTitlebar = lazy(() =>
+  import('@/features/workspace/android-titlebar').then((mod) => ({
+    default: mod.AndroidTitlebar
+  }))
+)
+const AndroidMediaLyrics = lazy(() =>
+  import('@/features/lyrics/android-media-lyrics').then((mod) => ({
+    default: mod.AndroidMediaLyrics
+  }))
+)
+const GlobalSettingsScrim = lazy(() =>
+  import('@/features/settings/shell/global-settings-scrim').then((mod) => ({
+    default: mod.GlobalSettingsScrim
+  }))
+)
 
 function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(() => !hasCompletedWelcome())
@@ -46,8 +66,9 @@ function App() {
   return (
     <MotionPolicyProvider>
       <UpdateProvider>
-        <CloseBehaviorDialog />
-        {isAndroid() && <AndroidMediaLyrics />}
+        <Suspense fallback={null}>
+          {isAndroid() ? <AndroidMediaLyrics /> : <CloseBehaviorDialog />}
+        </Suspense>
         <NonsAccountProvider>
           <NonsSyncProvider>
             <AccountProvider>
@@ -66,14 +87,16 @@ function App() {
                             </>
                           ) : (
                             <>
-                              {isAndroid() ? (
-                                <AndroidTitlebar playerMode={nowPlaying} />
-                              ) : (
-                                <Titlebar
-                                  playerMode={nowPlaying}
-                                  onBack={() => setNowPlaying(false)}
-                                />
-                              )}
+                              <Suspense fallback={null}>
+                                {isAndroid() ? (
+                                  <AndroidTitlebar playerMode={nowPlaying} />
+                                ) : (
+                                  <DesktopTitlebar
+                                    playerMode={nowPlaying}
+                                    onBack={() => setNowPlaying(false)}
+                                  />
+                                )}
+                              </Suspense>
                               <MusicWorkspace
                                 nowPlaying={nowPlaying}
                                 playerVisible={playerPhase !== 'closed'}
@@ -96,7 +119,11 @@ function App() {
                             </>
                           )}
                         </div>
-                        {isAndroid() && !welcomeOpen && <GlobalSettingsScrim />}
+                        {isAndroid() && !welcomeOpen && (
+                          <Suspense fallback={null}>
+                            <GlobalSettingsScrim />
+                          </Suspense>
+                        )}
                       </DownloadProvider>
                     </PluginProvider>
                   </MusicNavigationProvider>

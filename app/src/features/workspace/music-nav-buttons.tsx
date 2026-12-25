@@ -48,11 +48,7 @@ function isSelected(view: MusicView, current: MusicView, mobile = false) {
 export function MusicNavButtons({ mobile = false }: { mobile?: boolean } = {}) {
   const sources = useMusicSources()
   const { providers } = useResourceProviders()
-  const current = resolveActiveSource(
-    sources.statuses,
-    sources.preferences?.current,
-    'discover'
-  )
+  const current = resolveActiveSource(sources.statuses, sources.preferences?.current, 'discover')
   const hasSearch = hasSearchCapability(sources.statuses, providers)
   const { page, navigate } = useMusicNavigation()
   const pages = mobile ? mobilePages : desktopPages

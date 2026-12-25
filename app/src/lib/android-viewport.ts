@@ -24,12 +24,24 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (!target || typeof target !== 'object') return false
   const el = target as HTMLElement
   const tag = el.tagName?.toUpperCase()
-  if (tag === 'TEXTAREA') return !(el as HTMLTextAreaElement).readOnly && !(el as HTMLTextAreaElement).disabled
+  if (tag === 'TEXTAREA')
+    return !(el as HTMLTextAreaElement).readOnly && !(el as HTMLTextAreaElement).disabled
   if (tag === 'INPUT') {
     const input = el as HTMLInputElement
     if (input.readOnly || input.disabled) return false
     const type = (input.type || 'text').toLowerCase()
-    return !['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'].includes(type)
+    return ![
+      'button',
+      'checkbox',
+      'color',
+      'file',
+      'hidden',
+      'image',
+      'radio',
+      'range',
+      'reset',
+      'submit'
+    ].includes(type)
   }
   return Boolean(el.isContentEditable)
 }
@@ -94,7 +106,8 @@ function syncFallbackDataset() {
   }
   const editableFocused = isEditableElement(document.activeElement)
   const heightDelta = baselineHeight - viewportHeight
-  const keyboardOpen = editableFocused && (heightDelta >= 120 || heightDelta / Math.max(1, baselineHeight) >= 0.2)
+  const keyboardOpen =
+    editableFocused && (heightDelta >= 120 || heightDelta / Math.max(1, baselineHeight) >= 0.2)
   const effectiveHeight = keyboardOpen ? baselineHeight : viewportHeight
   const landscapeCompact = orientation === 'landscape' && effectiveHeight < 600
 

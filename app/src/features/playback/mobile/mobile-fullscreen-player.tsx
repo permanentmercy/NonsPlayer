@@ -118,11 +118,19 @@ export function MobileFullscreenPlayer({
 
   const settlePage = (target: number) => {
     pageProgress.stop()
+    const track = trackRef.current
     if (!present || motionMode === 'off') {
+      if (track) track.style.willChange = ''
       pageProgress.set(target)
       return
     }
-    animate(pageProgress, target, pageTransition)
+    if (track) track.style.willChange = 'transform'
+    animate(pageProgress, target, {
+      ...pageTransition,
+      onComplete: () => {
+        if (trackRef.current) trackRef.current.style.willChange = ''
+      }
+    })
   }
 
   useEffect(() => {
@@ -229,6 +237,7 @@ export function MobileFullscreenPlayer({
       '[data-swipe-ignore], input, textarea, button, a, [role="slider"], [role="button"], .mobile-fullscreen-header-slot, .mobile-fullscreen-controls, .mobile-timeline-slot, .mobile-lyric-controls',
     onStart: () => {
       pageProgress.stop()
+      if (trackRef.current) trackRef.current.style.willChange = 'transform'
       dragOrigin.current = pageProgress.get()
     },
     onMove: ({ dx }) => {
@@ -440,9 +449,7 @@ export function MobileFullscreenPlayer({
               inert={!informationPage || splitLandscape}
             >
               <SurfaceActivityProvider active={present && informationPage && !splitLandscape}>
-                {(informationVisited || informationPage) && (
-                  <NowPlayingInformation track={track} />
-                )}
+                {(informationVisited || informationPage) && <NowPlayingInformation track={track} />}
               </SurfaceActivityProvider>
             </div>
           </div>

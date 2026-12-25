@@ -220,8 +220,7 @@ function MobileSongMenuSheetBody({
                   aria-pressed={status === 'unknown' ? undefined : liked}
                   title={favoriteTitle}
                   onClick={() => {
-                    if (id !== undefined)
-                      run(() => toggleLike(id, favoriteNotificationMeta(track)))
+                    if (id !== undefined) run(() => toggleLike(id, favoriteNotificationMeta(track)))
                   }}
                 >
                   {status === 'unknown' ? (
@@ -417,10 +416,7 @@ function MobileSongMenuSheetBody({
             </SheetAction>
           )}
           {onRemove && !unavailable && (
-            <SheetAction
-              className="song-menu-remove"
-              onClick={() => run(onRemove, '已移除歌曲。')}
-            >
+            <SheetAction className="song-menu-remove" onClick={() => run(onRemove, '已移除歌曲。')}>
               <ListMinus aria-hidden="true" />
               {removeLabel}
             </SheetAction>

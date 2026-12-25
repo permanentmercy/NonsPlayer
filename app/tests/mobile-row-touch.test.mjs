@@ -129,7 +129,10 @@ async function harness(android, orientation = 'portrait') {
       })
     },
     '@/components/music/song-actions': {
-      useSongActions: () => ({ run: (work) => void work() }),
+      useSongActions: () => ({
+        run: (work) => void work(),
+        openMobileMenu: (req) => menuOpen.push(req)
+      }),
       SongContextMenu: ({ render, children, onOpenChange }) => {
         // The real menu opens on long press; emulate that by exposing the callback.
         menuOpen.push(onOpenChange)
@@ -223,22 +226,16 @@ test('desktop keeps the row inert so a double click owns playback', async () => 
   }
 })
 
-test('a long press that opens the menu swallows the click delivered on release', async () => {
+test('tapping the mobile menu button opens the singleton menu host without playing the row', async () => {
   const app = await harness(true)
   try {
-    const row = app.row(0)
-    // Opening the menu is what a 500ms long press does; the release click follows.
-    await React.act(async () => app.menuOpen[0](true))
-    await React.act(async () => row.click())
-    assert.deepEqual(app.plays, [], 'the release click must not start playback')
-    // A genuine tap after the suppression window still works.
-    const realNow = Date.now
-    try {
-      Date.now = () => realNow() + 1000
-      await React.act(async () => app.row(1).click())
-    } finally {
-      Date.now = realNow
-    }
+    const button = app.row(0).querySelector('.track-menu-button')
+    assert.ok(button)
+    await React.act(async () => button.click())
+    assert.equal(app.menuOpen.length, 1)
+    assert.equal(app.menuOpen[0].track.key, 'a')
+    assert.deepEqual(app.plays, [], 'opening the mobile menu must not start playback')
+    await React.act(async () => app.row(1).click())
     assert.deepEqual(app.plays, [{ index: 1, keys: ['a', 'b'] }])
   } finally {
     await app.cleanup()

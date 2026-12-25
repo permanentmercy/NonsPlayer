@@ -87,7 +87,10 @@ function loadMobileSongSheet() {
   const exports = {}
   runInNewContext(
     ts.transpileModule(
-      readFileSync(new URL('../src/components/music/mobile-song-sheet.tsx', import.meta.url), 'utf8'),
+      readFileSync(
+        new URL('../src/components/music/mobile-song-sheet.tsx', import.meta.url),
+        'utf8'
+      ),
       { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }
     ).outputText,
     { exports, require: (name) => modules[name] ?? {} }

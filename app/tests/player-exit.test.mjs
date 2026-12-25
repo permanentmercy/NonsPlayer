@@ -23,6 +23,7 @@ function load(path, modules, storage) {
       if (name === '@/motion')
         return {
           MotionPolicyProvider: 'MotionPolicyProvider',
+          SurfaceActivityProvider: 'SurfaceActivityProvider',
           DismissibleSheetSurface: 'DismissibleSheetSurface',
           FloatingChromeSurface: 'FloatingChromeSurface',
           useMotionMode: () => 'full',
@@ -113,7 +114,9 @@ function harness(initialMode = 'collapsible', storage) {
             }
           ]
         },
-        useEffect() {}
+        useEffect() {},
+        lazy: () => 'LazyShell',
+        Suspense: 'Suspense'
       },
       'motion/react': { MotionConfig: 'MotionConfig' },
       '@/features/workspace/titlebar': { Titlebar: 'Titlebar' },
@@ -192,7 +195,12 @@ function harness(initialMode = 'collapsible', storage) {
       useRef: (current) => ({ current }),
       useCallback: (fn) => fn,
       useEffect() {},
-      lazy: () => 'LazyView',
+      lazy: (loader) => {
+        const src = String(loader)
+        if (src.includes('persistent-playback-bar')) return 'PersistentPlaybackBar'
+        if (src.includes('playback-bar')) return 'PlaybackBar'
+        return 'LazyView'
+      },
       Suspense: 'Suspense'
     },
     '@tauri-apps/api/core': { isTauri: () => false },
