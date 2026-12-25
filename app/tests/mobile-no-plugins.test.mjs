@@ -22,6 +22,7 @@ function navigationItems({ mobile = false, plugins = [] } = {}) {
   const modules = {
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'fragment' },
     '@/components/ui/button': { Button: 'button' },
+    'lucide-react': { Puzzle: 'puzzle-icon' },
     cn: { cn: (...values) => values.filter(Boolean).join(' ') },
     '@/plugins/host': { usePlugins: () => ({ plugins, loaded: new Map() }) },
     '@/plugins/types': { pluginPath: (id, path) => `/plugins/${id}${path}` },
@@ -61,11 +62,32 @@ const contribution = {
   }
 }
 
-test('mobile navigation skips tools and plugin entries', () => {
-  const { tree, MusicNavButtons } = navigationItems({ mobile: true, plugins: [contribution] })
-  assert.equal(tree.type, MusicNavButtons)
-  assert.equal(tree.props.mobile, true)
-  assert.ok(!flatten(tree).some((node) => node.type === 'button'))
+test('mobile navigation skips tool entries and renders plugin pages with mobile classes', () => {
+  const plugin = {
+    loaded: true,
+    manifest: {
+      id: 'fixture',
+      contributes: {
+        navigation: [
+          { id: 'tool', label: '工具页', page: 'tool', category: 'tool' },
+          { id: 'main', label: '插件页', page: 'main' }
+        ],
+        pages: [
+          { id: 'tool', path: '/tool' },
+          { id: 'main', path: '/main' }
+        ]
+      }
+    }
+  }
+  const { tree, MusicNavButtons } = navigationItems({ mobile: true, plugins: [plugin] })
+  const nodes = flatten(tree)
+  const nav = nodes.find((node) => node.type === MusicNavButtons)
+  assert.ok(nav)
+  assert.equal(nav.props.mobile, true)
+  const buttons = nodes.filter((node) => node.type === 'button')
+  assert.equal(buttons.length, 1)
+  assert.match(buttons[0].props.className, /mobile-navigation-item/)
+  assert.ok(flatten(buttons[0]).some((node) => node.type === 'puzzle-icon'))
 })
 
 async function renderWelcomePage() {

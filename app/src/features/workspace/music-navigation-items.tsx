@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Puzzle } from 'lucide-react'
 import { cn } from 'cn'
 import { usePlugins } from '@/plugins/host'
 import { pluginPath } from '@/plugins/types'
@@ -8,10 +9,9 @@ import { useMusicNavigation } from './music-navigation'
 export function MusicNavigationItems({ mobile = false }: { mobile?: boolean }) {
   const { plugins } = usePlugins()
   const { page, navigate } = useMusicNavigation()
-  if (mobile) return <MusicNavButtons mobile />
   return (
     <>
-      <MusicNavButtons />
+      <MusicNavButtons mobile={mobile} />
       {plugins
         .filter((plugin) => plugin.loaded)
         .flatMap((plugin) =>
@@ -19,8 +19,9 @@ export function MusicNavigationItems({ mobile = false }: { mobile?: boolean }) {
             .filter((item) => item.category !== 'tool')
             .map((item) => {
               const target = plugin.manifest.contributes.pages.find(
-                (page) => page.id === item.page
-              )!
+                (entry) => entry.id === item.page
+              )
+              if (!target) return null
               const path = pluginPath(plugin.manifest.id, target.path)
               const selected =
                 page.view === 'plugin' &&
@@ -29,11 +30,22 @@ export function MusicNavigationItems({ mobile = false }: { mobile?: boolean }) {
                 <Button
                   key={`${plugin.manifest.id}:${item.id}`}
                   variant="ghost"
-                  className={cn(selected && 'is-selected')}
+                  className={cn(
+                    'cursor-pointer',
+                    mobile && 'mobile-navigation-item',
+                    selected && 'is-selected'
+                  )}
                   aria-current={selected ? 'page' : undefined}
                   onClick={() => navigate('plugin', path)}
                 >
-                  <span className="mobile-navigation-label">{item.label}</span>
+                  {mobile ? (
+                    <>
+                      <Puzzle className="mobile-navigation-icon" aria-hidden="true" />
+                      <span className="mobile-navigation-label">{item.label}</span>
+                    </>
+                  ) : (
+                    <span className="mobile-navigation-label">{item.label}</span>
+                  )}
                 </Button>
               )
             })
