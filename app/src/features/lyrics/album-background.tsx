@@ -14,6 +14,41 @@ interface CoverTarget {
 interface PreviewLayer {
   id: number
   src: string
+  prerendered?: boolean
+}
+
+const BLUR_CANVAS_SIZE = 128
+
+function renderBlurredPreview(image: HTMLImageElement): string | undefined {
+  const { naturalWidth, naturalHeight } = image
+  if (!naturalWidth || !naturalHeight) return undefined
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = BLUR_CANVAS_SIZE
+    canvas.height = BLUR_CANVAS_SIZE
+    const context = canvas.getContext('2d')
+    if (!context) return undefined
+    const side = Math.min(naturalWidth, naturalHeight)
+    const sx = (naturalWidth - side) / 2
+    const sy = (naturalHeight - side) / 2
+    const pad = 16
+    context.filter = 'blur(10px) saturate(1.2)'
+    context.drawImage(
+      image,
+      sx,
+      sy,
+      side,
+      side,
+      -pad,
+      -pad,
+      BLUR_CANVAS_SIZE + pad * 2,
+      BLUR_CANVAS_SIZE + pad * 2
+    )
+    return canvas.toDataURL('image/jpeg', 0.82)
+  } catch (cause) {
+    reportCaughtError('app/src/features/lyrics/album-background.tsx', cause)
+    return undefined
+  }
 }
 
 export function AlbumBackground({
@@ -39,7 +74,8 @@ export function AlbumBackground({
   const layerId = useRef(0)
   const { mode } = useMotionPolicy()
   const reduced = mode === 'off'
-  const { backgroundSpeed, backgroundRenderer, staticBackground } = useLyricsSettings()
+  const { backgroundSpeed, backgroundRenderer, staticBackground, prerenderedBlur } =
+    useLyricsSettings()
   const surfaceActive = useSurfaceActive()
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   const [ready, setReady] = useState(false)
@@ -163,15 +199,31 @@ export function AlbumBackground({
   const loadAlbum = (src: string, image: HTMLImageElement) => {
     target.current = { src, image }
     setHasTarget(true)
+    const baked = prerenderedBlur ? renderBlurredPreview(image) : undefined
+    const displaySrc = baked ?? src
+    const isPrerendered = !!baked
     setLayers((previous) => {
-      if (previous[previous.length - 1]?.src === src) return previous
-      const layer = { id: ++layerId.current, src }
+      const last = previous[previous.length - 1]
+      if (last?.src === displaySrc && !!last?.prerendered === isPrerendered) return previous
+      const layer: PreviewLayer = { id: ++layerId.current, src: displaySrc, prerendered: isPrerendered }
       return reduced ? [layer] : [...previous.slice(-1), layer]
     })
     if (renderer.current) syncAlbum()
     else if (!importing.current && availableRef.current && backgroundRenderer !== 'blur')
       setRendererAttempt((value) => value + 1)
   }
+  useEffect(() => {
+    const current = target.current
+    if (!current || !available) return
+    const baked = prerenderedBlur ? renderBlurredPreview(current.image) : undefined
+    const displaySrc = baked ?? current.src
+    const isPrerendered = !!baked
+    setLayers((previous) => {
+      const last = previous[previous.length - 1]
+      if (last?.src === displaySrc && !!last?.prerendered === isPrerendered) return previous
+      return [{ id: ++layerId.current, src: displaySrc, prerendered: isPrerendered }]
+    })
+  }, [prerenderedBlur, available])
   useEffect(() => {
     const background = renderer.current
     if (!background) return
@@ -228,6 +280,7 @@ export function AlbumBackground({
               src={layer.src}
               alt=""
               className="album-background-preview-image"
+              data-prerendered={layer.prerendered ? 'true' : undefined}
               data-incoming={index === layers.length - 1 && layers.length > 1 ? 'true' : undefined}
               onAnimationEnd={(event) => {
                 if (event.target !== event.currentTarget) return

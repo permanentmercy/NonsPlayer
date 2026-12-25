@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 const storageKey = 'nons-lyrics-background-speed'
 const rendererStorageKey = 'nons-lyrics-background-renderer'
 const staticStorageKey = 'nons-lyrics-background-static'
+const prerenderedBlurStorageKey = 'nons-lyrics-background-prerender-blur'
 const offsetStorageKey = 'nons-lyrics-offset-ms'
 const blurStorageKey = 'nons-lyrics-auto-blur'
 const weightStorageKey = 'nons-lyrics-font-weight'
@@ -29,6 +30,7 @@ export const backgroundRendererValues = [
 export type BackgroundRendererKind = (typeof backgroundRendererValues)[number]
 export const defaultBackgroundRenderer: BackgroundRendererKind = 'blur'
 export const defaultStaticBackground = false
+export const defaultPrerenderedBlur = false
 export const defaultLyricsOffsetMs = -200
 export const minLyricsFontScale = 0.7
 export const maxLyricsFontScale = 1.6
@@ -105,6 +107,7 @@ let backgroundRenderer = readChoice(
   isBackgroundRenderer
 )
 let staticBackground = readBoolean(staticStorageKey, defaultStaticBackground)
+let prerenderedBlur = readBoolean(prerenderedBlurStorageKey, defaultPrerenderedBlur)
 const legacyLyricsOffsetMs = readNumber(
   offsetStorageKey,
   defaultLyricsOffsetMs,
@@ -211,6 +214,7 @@ function reloadFromStorage() {
     isBackgroundRenderer
   )
   const nextStaticBackground = readBoolean(staticStorageKey, defaultStaticBackground)
+  const nextPrerenderedBlur = readBoolean(prerenderedBlurStorageKey, defaultPrerenderedBlur)
   const nextLyricsOffsetMs = runsInNativeOffset
     ? lyricsOffsetMs
     : readNumber(
@@ -252,6 +256,7 @@ function reloadFromStorage() {
     nextBackgroundSpeed === backgroundSpeed &&
     nextBackgroundRenderer === backgroundRenderer &&
     nextStaticBackground === staticBackground &&
+    nextPrerenderedBlur === prerenderedBlur &&
     nextLyricsOffsetMs === lyricsOffsetMs &&
     nextAutoBlur === autoBlur &&
     nextFontWeight === fontWeight &&
@@ -267,6 +272,7 @@ function reloadFromStorage() {
   backgroundSpeed = nextBackgroundSpeed
   backgroundRenderer = nextBackgroundRenderer
   staticBackground = nextStaticBackground
+  prerenderedBlur = nextPrerenderedBlur
   lyricsOffsetMs = nextLyricsOffsetMs
   if (!runsInNativeOffset) lyricsOffsetTarget = nextLyricsOffsetMs
   autoBlur = nextAutoBlur
@@ -286,6 +292,7 @@ if (typeof window !== 'undefined') {
     storageKey,
     rendererStorageKey,
     staticStorageKey,
+    prerenderedBlurStorageKey,
     offsetStorageKey,
     blurStorageKey,
     weightStorageKey,
@@ -340,6 +347,19 @@ function setStaticBackground(value: boolean) {
   staticBackground = value
   try {
     localStorage.setItem(staticStorageKey, String(value))
+  } catch (cause) {
+    reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
+
+    /* Changes still work for this session. */
+  }
+  listeners.forEach((notify) => notify())
+}
+
+function setPrerenderedBlur(value: boolean) {
+  if (value === prerenderedBlur) return
+  prerenderedBlur = value
+  try {
+    localStorage.setItem(prerenderedBlurStorageKey, String(value))
   } catch (cause) {
     reportCaughtError('app/src/features/lyrics/use-lyrics-settings.ts', cause)
 
@@ -526,6 +546,7 @@ export function useLyricsSettings() {
   const speed = useSyncExternalStore(subscribe, () => backgroundSpeed)
   const renderer = useSyncExternalStore(subscribe, () => backgroundRenderer)
   const isStatic = useSyncExternalStore(subscribe, () => staticBackground)
+  const isPrerenderedBlur = useSyncExternalStore(subscribe, () => prerenderedBlur)
   const offset = useSyncExternalStore(subscribe, () => lyricsOffsetMs)
   const blur = useSyncExternalStore(subscribe, () => autoBlur)
   const weight = useSyncExternalStore(subscribe, () => fontWeight)
@@ -543,6 +564,8 @@ export function useLyricsSettings() {
     setBackgroundRenderer,
     staticBackground: isStatic,
     setStaticBackground,
+    prerenderedBlur: isPrerenderedBlur,
+    setPrerenderedBlur,
     lyricsOffsetMs: offset,
     setLyricsOffsetMs,
     autoBlur: blur,

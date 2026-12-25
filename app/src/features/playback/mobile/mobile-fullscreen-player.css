@@ -25,7 +25,7 @@
   transform: translateY(-24px);
 }
 .mobile-fullscreen-cover img {
-  object-fit: contain;
+  object-fit: cover;
 }
 .mobile-fullscreen-header-slot {
   position: relative;

@@ -48,6 +48,8 @@ export function LyricsPage() {
     setBackgroundRenderer,
     staticBackground,
     setStaticBackground,
+    prerenderedBlur,
+    setPrerenderedBlur,
     lyricsOffsetMs,
     setLyricsOffsetMs,
     autoBlur,
@@ -219,6 +221,17 @@ export function LyricsPage() {
             aria-label="静态模式"
             checked={staticBackground}
             onCheckedChange={setStaticBackground}
+          />
+        </SettingsCard>
+        <SettingsCard
+          searchId="lyrics-background-prerender-blur"
+          title="预渲染模糊背景"
+          description="换歌时在低分辨率画布上预先生成模糊背景，显著降低 GPU 占用与发热。"
+        >
+          <Switch
+            aria-label="预渲染模糊背景"
+            checked={prerenderedBlur}
+            onCheckedChange={setPrerenderedBlur}
           />
         </SettingsCard>
         <SettingsCard

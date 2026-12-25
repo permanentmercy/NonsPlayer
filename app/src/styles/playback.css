@@ -234,6 +234,10 @@ button.now-playing-tag:focus-visible {
   filter: blur(40px) saturate(1.2);
   opacity: 0.7;
 }
+.album-background-preview-image[data-prerendered='true'] {
+  filter: none;
+  transform: scale(1.06);
+}
 .album-background-preview-image[data-incoming='true'] {
   animation: album-background-preview-in 360ms ease-in-out both;
 }
