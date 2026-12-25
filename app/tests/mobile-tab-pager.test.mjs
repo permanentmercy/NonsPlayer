@@ -97,6 +97,7 @@ function loadPager(win, state = {}) {
     'react/jsx-runtime': jsxRuntime,
     '@/motion': {
       globalGestureArena: arena,
+      SurfaceActivityProvider: ({ children }) => children,
       useMotionPolicy: () => ({ mode: 'full', tokens: motionTokens })
     },
     '@/features/mobile/tab-root-slot': {
@@ -304,15 +305,26 @@ async function waitForIdleMounts(ticks = 3) {
   }
 }
 
-test('only the active tab mounts at T=0 and remaining tabs mount lazily during idle time', async () => {
-  const { dom, cleanup } = await mountPager({ activeIndex: 0 })
+test('only the active tab mounts at T=0 and remaining tabs mount on demand when visited or swiped', async () => {
+  const { dom, setActiveIndex, fire, cleanup } = await mountPager({ activeIndex: 0 })
   try {
     const mounted = () =>
       [...dom.window.document.querySelectorAll('[data-tab]')].map((node) =>
         node.getAttribute('data-tab')
       )
     assert.deepEqual(mounted(), ['library'])
-    await waitForIdleMounts(2)
+    // Idle time must not eagerly mount hidden tabs (only chunks are preheated).
+    await waitForIdleMounts(1)
+    assert.deepEqual(mounted(), ['library'])
+    // Starting a leftward swipe toward discover mounts it on demand.
+    await React.act(async () => {
+      fire('touchstart', 240, 200)
+      fire('touchmove', 200, 200)
+      fire('touchend', 240, 200)
+    })
+    assert.deepEqual(mounted(), ['library', 'discover'])
+    // Switching directly to local mounts local.
+    await setActiveIndex(2)
     assert.deepEqual(mounted(), ['library', 'discover', 'local'])
   } finally {
     await cleanup()
@@ -320,9 +332,10 @@ test('only the active tab mounts at T=0 and remaining tabs mount lazily during i
 })
 
 test('each mounted slot is scoped to its own tab view', async () => {
-  const { dom, cleanup } = await mountPager({ activeIndex: 0 })
+  const { dom, setActiveIndex, cleanup } = await mountPager({ activeIndex: 0 })
   try {
-    await waitForIdleMounts(2)
+    await setActiveIndex(1)
+    await setActiveIndex(2)
     const scoped = [...dom.window.document.querySelectorAll('[data-scoped-view]')].map((node) =>
       node.getAttribute('data-scoped-view')
     )
@@ -371,7 +384,7 @@ test('a tab keeps its own query when the user swipes away and back', async () =>
     const scoped = [...dom.window.document.querySelectorAll('[data-scoped-query]')].map((node) =>
       node.getAttribute('data-scoped-query')
     )
-    assert.deepEqual(scoped, ['', 'square', ''])
+    assert.deepEqual(scoped, ['', 'square'])
   } finally {
     await cleanup()
   }

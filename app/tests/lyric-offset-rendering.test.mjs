@@ -105,6 +105,10 @@ test('offset saves keep AMLL lines and its player intact while updating paused a
           React.createElement('section', { className, style }, children)
       }
     },
+    '@/motion': {
+      useMotionPolicy: () => ({ mode: 'full', tokens: { baseMs: 180 } }),
+      useSurfaceActive: () => true
+    },
     '@tauri-apps/api/core': { isTauri: () => true },
     '@tauri-apps/api/event': {
       listen: async (name, callback) => {

@@ -14,7 +14,7 @@ import {
   setSettingsDrawerDragging,
   isSettingsDrawerDragging
 } from '@/features/settings/shell/settings-sheet-state'
-import { globalGestureArena, useMotionPolicy } from '@/motion'
+import { globalGestureArena, SurfaceActivityProvider, useMotionPolicy } from '@/motion'
 
 /**
  * Pure GPU `translate3d` track pager for Android tab roots.
@@ -108,13 +108,30 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
   const animTimerRef = useRef<number | null>(null)
   const committed = useRef(-1)
 
-  const applyOffset = useCallback((px: number) => {
-    offsetRef.current = px
+  const syncSlotVisibility = useCallback((px: number) => {
     const track = trackRef.current
-    if (track) {
-      track.style.transform = `translate3d(${px}px, 0, 0)`
+    if (!track) return
+    const width = track.clientWidth || viewportRef.current?.clientWidth || 0
+    if (!width) return
+    for (let index = 0; index < track.children.length; index += 1) {
+      const slot = track.children[index] as HTMLElement
+      const slotLeft = index * width + px
+      const slotRight = slotLeft + width
+      slot.style.visibility = slotRight <= 0.5 || slotLeft >= width - 0.5 ? 'hidden' : ''
     }
   }, [])
+
+  const applyOffset = useCallback(
+    (px: number) => {
+      offsetRef.current = px
+      const track = trackRef.current
+      if (track) {
+        track.style.transform = `translate3d(${px}px, 0, 0)`
+        syncSlotVisibility(px)
+      }
+    },
+    [syncSlotVisibility]
+  )
 
   const cancelAnimation = useCallback(() => {
     if (animFrameRef.current !== null) {
@@ -134,8 +151,10 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
   tabQueriesRef.current = tabQueries
   const tabKey = tabs.map((tab) => tab.id).join(',')
 
-  // Mount only the active tab on cold start (T=0). Once the first screen settles,
-  // mount remaining tabs serially during idle time so swiping never reveals blank slots.
+  // Three-state tab lifecycle:
+  // 1. Preheated: idle time only preloads JS chunks via TabRootSlot (no DOM mount / network requests).
+  // 2. Active: mounted on first visit or when a horizontal swipe targets this neighbor.
+  // 3. Frozen: off-screen mounted slots stay in layout but have visibility:hidden and SurfaceActivity=false.
   const [mountedTabs, setMountedTabs] = useState<ReadonlySet<MobileTabId>>(() => {
     const initial = new Set<MobileTabId>()
     const current = tabs[activeIndex]
@@ -155,36 +174,6 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     const current = tabsRef.current[activeIndex]
     if (current) ensureTabMounted(current.id)
   }, [activeIndex, tabKey, ensureTabMounted])
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const pending = tabsRef.current.map((tab) => tab.id).filter((id) => !mountedTabs.has(id))
-    if (!pending.length) return
-    let cancelled = false
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number
-      cancelIdleCallback?: (handle: number) => void
-    }
-    let idleHandle: number | undefined
-    let timerHandle: number | undefined
-    const mountNext = () => {
-      if (cancelled) return
-      ensureTabMounted(pending[0])
-    }
-    if (typeof win.requestIdleCallback === 'function') {
-      idleHandle = win.requestIdleCallback(mountNext, { timeout: 300 })
-    } else {
-      timerHandle = window.setTimeout(mountNext, 300)
-    }
-    return () => {
-      cancelled = true
-      if (idleHandle !== undefined && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleHandle)
-      }
-      if (timerHandle !== undefined) {
-        window.clearTimeout(timerHandle)
-      }
-    }
-  }, [tabKey, mountedTabs, ensureTabMounted])
 
   const globalView = navigation.page.view
   const globalQuery = navigation.page.query
@@ -422,6 +411,9 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
             travel = 0
           } else {
             owner = 'tab'
+            const neighborIndex = dx < 0 ? gestureStartIndex + 1 : gestureStartIndex - 1
+            const neighbor = tabsRef.current[neighborIndex]
+            if (neighbor) ensureTabMounted(neighbor.id)
             const track = trackRef.current
             if (track) track.style.willChange = 'transform'
           }
@@ -595,9 +587,11 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
           return (
             <div className="tab-pager-slot" key={tab.id} aria-hidden={index !== activeIndex}>
               {shouldMount && (
-                <ScopedMusicPage view={tab.view} query={tabQueries.get(tab.view)}>
-                  {renderTab(tab.id, tab.view)}
-                </ScopedMusicPage>
+                <SurfaceActivityProvider active={visible && index === activeIndex}>
+                  <ScopedMusicPage view={tab.view} query={tabQueries.get(tab.view)}>
+                    {renderTab(tab.id, tab.view)}
+                  </ScopedMusicPage>
+                </SurfaceActivityProvider>
               )}
             </div>
           )

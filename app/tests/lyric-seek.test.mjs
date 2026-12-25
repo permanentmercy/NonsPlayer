@@ -58,6 +58,10 @@ function lyricControl({ failure, desktop = true, android = false, offsetMs = 0 }
     '@/features/lyrics/load-lyrics': {},
     '@/features/lyrics/parse-lyrics': {},
     'motion/react': { useReducedMotion: () => false },
+    '@/motion': {
+      useMotionPolicy: () => ({ mode: 'full', tokens: { baseMs: 180 } }),
+      useSurfaceActive: () => true
+    },
     'lucide-react': {},
     '@/lib/player': {
       useProgress: () => ({ status: 'paused', positionMs: 0 }),

@@ -1,6 +1,10 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
-import { currentPosition, formatTime, getProgress, nativeCall, useProgress } from '@/lib/player'
+import { formatTime, nativeCall } from '@/lib/player'
+import {
+  usePlaybackClockEffect,
+  usePlaybackSecond
+} from '@/features/playback/state/use-playback-clock'
 import { PlayerSlider } from '@/features/playback/controls/player-slider'
 
 export function PlaybackTimeline({
@@ -16,74 +20,59 @@ export function PlaybackTimeline({
   timeRowContent?: ReactNode
   active?: boolean
 }) {
-  const progress = useProgress(active)
+  const clock = usePlaybackSecond(active)
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [focused, setFocused] = useState(false)
-  const [clock, setClock] = useState(currentPosition())
-  const position = Math.min(drag ?? clock, Math.max(1, progress.durationMs))
+  const durationMs = clock.durationMs
+  const position = Math.min(drag ?? clock.second * 1000, Math.max(1, durationMs))
   const labelsVisible = layout !== 'edge' && !showTimeOnHover
   const disabled =
-    !isTauri() || !progress.durationMs || ['stopped', 'error', 'loading'].includes(progress.status)
+    !isTauri() || !durationMs || ['stopped', 'error', 'loading'].includes(clock.status)
+  const clockDriven = active && drag === null && !disabled
 
-  useEffect(() => {
-    if (!active || drag !== null || disabled) return
-    let frame = 0
-    function paint(now = performance.now()) {
-      const live = getProgress()
-      if (document.visibilityState === 'hidden' || live.revision !== progress.revision) return
-      const position = currentPosition(now)
-      setClock(position)
-      // Extrapolate only within the existing bounded playback clock. Late native
-      // updates freeze the display instead of inventing continued playback.
-      if (live.status === 'playing' && now - live.receivedAt < 500)
-        frame = requestAnimationFrame(paint)
-    }
-    function resume() {
-      cancelAnimationFrame(frame)
-      paint()
-    }
-    paint()
-    document.addEventListener('visibilitychange', resume)
-    return () => {
-      cancelAnimationFrame(frame)
-      document.removeEventListener('visibilitychange', resume)
-    }
-  }, [progress, drag, disabled, layout, active])
+  // Drive the filled track at 60fps via CSS custom property without triggering React re-renders.
+  usePlaybackClockEffect((frame) => {
+    const node = rootRef.current
+    if (!node) return
+    node.style.setProperty('--timeline-position', `${frame.ratio * 100}%`)
+  }, clockDriven)
 
   function commit(value: number) {
     void nativeCall('player_seek', { positionMs: value }).catch(onError)
-    setClock(value)
+    const node = rootRef.current
+    if (node && durationMs > 0) {
+      const pct = Math.max(0, Math.min(100, (value / durationMs) * 100))
+      node.style.setProperty('--timeline-position', `${pct}%`)
+    }
     setDrag(null)
   }
 
+  const fallbackPct = `${(position / Math.max(1, durationMs)) * 100}%`
+
   return (
     <div
+      ref={rootRef}
+      data-clock-driven={clockDriven ? 'true' : undefined}
+      style={{ '--timeline-position': fallbackPct } as CSSProperties}
       className={`playback-timeline playback-timeline-${layout} text-xs tabular-nums text-muted-foreground`}
     >
       {labelsVisible && <span className="timeline-elapsed">{formatTime(position)}</span>}
       <PlayerSlider
-        style={
-          layout === 'edge'
-            ? ({
-                '--timeline-position': `${(position / Math.max(1, progress.durationMs)) * 100}%`
-              } as CSSProperties)
-            : undefined
-        }
         aria-label="播放进度"
         min={0}
-        max={Math.max(1, progress.durationMs)}
+        max={Math.max(1, durationMs)}
         step={1}
         value={position}
-        aria-valuetext={`${formatTime(position)} / ${formatTime(progress.durationMs)}`}
+        aria-valuetext={`${formatTime(position)} / ${formatTime(durationMs)}`}
         disabled={disabled}
         onPointerMove={
           showTimeOnHover
             ? (event) => {
                 const rect = event.currentTarget.getBoundingClientRect()
                 setHover(
-                  Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) *
-                    progress.durationMs
+                  Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * durationMs
                 )
               }
             : undefined
@@ -115,13 +104,10 @@ export function PlaybackTimeline({
               event.key === 'Home'
                 ? 0
                 : event.key === 'End'
-                  ? progress.durationMs
+                  ? durationMs
                   : Math.max(
                       0,
-                      Math.min(
-                        progress.durationMs,
-                        Number(event.currentTarget.value) + (delta ?? 0)
-                      )
+                      Math.min(durationMs, Number(event.currentTarget.value) + (delta ?? 0))
                     )
             commit(next)
           }
@@ -131,8 +117,8 @@ export function PlaybackTimeline({
       {labelsVisible && (
         <span className="timeline-duration">
           {layout === 'below'
-            ? `-${formatTime(Math.max(0, progress.durationMs - position))}`
-            : formatTime(progress.durationMs)}
+            ? `-${formatTime(Math.max(0, durationMs - position))}`
+            : formatTime(durationMs)}
         </span>
       )}
       {layout === 'below' && timeRowContent && (
@@ -143,10 +129,10 @@ export function PlaybackTimeline({
           className="timeline-tooltip glass-surface"
           aria-hidden="true"
           style={{
-            left: `clamp(80px, ${Math.max(0, Math.min(100, ((drag ?? hover ?? position) / Math.max(1, progress.durationMs)) * 100))}%, calc(100% - 80px))`
+            left: `clamp(80px, ${Math.max(0, Math.min(100, ((drag ?? hover ?? position) / Math.max(1, durationMs)) * 100))}%, calc(100% - 80px))`
           }}
         >
-          {formatTime(drag ?? hover ?? position)} / {formatTime(progress.durationMs)}
+          {formatTime(drag ?? hover ?? position)} / {formatTime(durationMs)}
         </span>
       )}
     </div>

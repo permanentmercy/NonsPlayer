@@ -70,6 +70,16 @@ test('keeps the lyric renderer mounted and rendering while the cover is visible'
         landscapeCompact: false
       })
     },
+    '@/motion': {
+      OVERLAY_PRIORITY: { sheetPanel: 30 },
+      SurfaceActivityProvider: ({ children }) => children,
+      useMotionPolicy: () => ({
+        mode: 'full',
+        tokens: { sheetSpring: { type: 'tween', duration: 0.2, ease: [0.22, 1, 0.36, 1] } }
+      }),
+      useOverlayLayer: () => {},
+      useGesture: () => {}
+    },
     '@/features/lyrics/use-mobile-lyrics-page': {
       useMobileLyricsPage() {
         const [page, setPage] = useState('overview')
@@ -134,7 +144,7 @@ test('keeps the lyric renderer mounted and rendering while the cover is visible'
     assert.equal(mounts, 1)
     assert.equal(
       dom.window.document.querySelector('[data-renderer-active]').dataset.rendererActive,
-      'true'
+      'false'
     )
     await tap('歌词')
     assert.equal(mounts, 1)
@@ -146,13 +156,13 @@ test('keeps the lyric renderer mounted and rendering while the cover is visible'
     assert.equal(mounts, 1)
     assert.equal(
       dom.window.document.querySelector('[data-renderer-active]').dataset.rendererActive,
-      'true'
+      'false'
     )
     await tap('封面')
     assert.equal(unmounts, 0, 'switching to the cover must not dispose the lyric player')
     assert.equal(
       dom.window.document.querySelector('[data-renderer-active]').dataset.rendererActive,
-      'true'
+      'false'
     )
   } finally {
     await act(async () => root.unmount())

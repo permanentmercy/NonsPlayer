@@ -113,7 +113,14 @@ function harness({ intersecting = true, tauri = true, cached = false, slot = nul
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'lucide-react': {},
     '@/components/ui/skeleton': { Skeleton: 'skeleton' },
-    '@/components/music/use-cover-source': exports
+    '@/components/music/use-cover-source': exports,
+    '@/lib/viewport-observer': {
+      observeViewportOnce: (_el, onVisible, rootMargin = '200px') => {
+        observerOptions.push({ rootMargin })
+        if (intersecting) onVisible()
+        return () => {}
+      }
+    }
   })
   const componentText = ts.transpileModule(
     readFileSync(new URL('../src/components/music/cover.tsx', import.meta.url), 'utf8'),

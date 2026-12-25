@@ -5,36 +5,35 @@ import { runInNewContext } from './helpers/diagnostic-vm.mjs'
 import ts from 'typescript'
 
 function harness(options = { layout: 'edge', showTimeOnHover: true }) {
-  const calls = [],
-    progressEnabled = [],
-    values = [],
-    exports = {},
-    effects = []
-  let progress = {
-    revision: 1,
-    positionMs: 30_000,
+  const calls = []
+  const secondEnabled = []
+  const clockEnabled = []
+  const values = []
+  const exports = {}
+  const cssVars = new Map()
+  let clockCallback = null
+  let clockState = {
+    second: 30,
     durationMs: 180_000,
-    status: 'playing',
-    receivedAt: 0
-  }
-  let now = 0,
-    nextFrame = 0
-  const frames = new Map(),
-    listeners = new Map()
-  const document = {
-    visibilityState: 'visible',
-    addEventListener: (name, fn) => listeners.set(name, fn),
-    removeEventListener: (name) => listeners.delete(name)
+    status: 'playing'
   }
   let cursor = 0
   const jsx = (type, props) => ({ type, props })
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: {
-      useEffect: (effect) => effects.push(effect),
       useRef(initial) {
         const slot = cursor++
-        return (values[slot] ??= { current: initial })
+        if (!(slot in values)) {
+          values[slot] = {
+            current: initial ?? {
+              style: {
+                setProperty: (key, val) => cssVars.set(key, val)
+              }
+            }
+          }
+        }
+        return values[slot]
       },
       useState(initial) {
         const slot = cursor++
@@ -49,20 +48,17 @@ function harness(options = { layout: 'edge', showTimeOnHover: true }) {
     },
     '@tauri-apps/api/core': { isTauri: () => true },
     '@/features/playback/controls/player-slider': { PlayerSlider: 'slider' },
-    '@/lib/player': {
-      useProgress: (enabled) => {
-        progressEnabled.push(enabled)
-        return progress
+    '@/features/playback/state/use-playback-clock': {
+      usePlaybackSecond: (enabled) => {
+        secondEnabled.push(enabled)
+        return clockState
       },
-      getProgress: () => progress,
-      currentPosition: (time = now) =>
-        Math.min(
-          progress.durationMs,
-          progress.positionMs +
-            (progress.status === 'playing'
-              ? Math.min(500, Math.max(0, time - progress.receivedAt))
-              : 0)
-        ),
+      usePlaybackClockEffect: (cb, enabled) => {
+        clockEnabled.push(enabled)
+        clockCallback = enabled ? cb : null
+      }
+    },
+    '@/lib/player': {
       formatTime: (ms) =>
         `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`,
       nativeCall: async (command, args) => {
@@ -82,13 +78,6 @@ function harness(options = { layout: 'edge', showTimeOnHover: true }) {
     ).outputText,
     {
       exports,
-      document,
-      performance: { now: () => now },
-      requestAnimationFrame: (fn) => {
-        frames.set(++nextFrame, fn)
-        return nextFrame
-      },
-      cancelAnimationFrame: (id) => frames.delete(id),
       require: (name) => modules[name] ?? {}
     }
   )
@@ -102,6 +91,7 @@ function harness(options = { layout: 'edge', showTimeOnHover: true }) {
     })
     const children = tree.props.children.filter(Boolean)
     return {
+      root: tree.props,
       slider: children.find((child) => child.type === 'slider').props,
       tooltip: children.find((child) => child.props.className?.startsWith('timeline-tooltip'))
         ?.props,
@@ -115,97 +105,70 @@ function harness(options = { layout: 'edge', showTimeOnHover: true }) {
   return {
     render,
     calls,
-    progressEnabled,
-    effects,
-    get progress() {
-      return progress
+    secondEnabled,
+    clockEnabled,
+    cssVars,
+    setClockState(next) {
+      clockState = { ...clockState, ...next }
     },
-    replaceProgress(next) {
-      progress = { ...progress, ...next }
-    },
-    frames,
-    document,
-    listeners,
-    frame(time) {
-      now = time
-      const callbacks = [...frames.values()]
-      frames.clear()
-      callbacks.forEach((fn) => fn(time))
+    emitFrame(positionMs) {
+      if (!clockCallback) return
+      clockCallback({
+        positionMs,
+        durationMs: clockState.durationMs,
+        ratio: clockState.durationMs > 0 ? positionMs / clockState.durationMs : 0,
+        status: clockState.status,
+        revision: 1,
+        now: 0
+      })
     }
   }
 }
-test('retained inactive timelines cancel their frame loop and stop progress subscriptions', () => {
+
+test('retained inactive timelines stop both 1Hz and 60fps clock subscriptions', () => {
   const options = { layout: 'below', active: true }
   const app = harness(options)
   app.render()
-  const cleanup = app.effects.at(-1)()
-  assert.ok(app.frames.size > 0)
-  cleanup()
+  assert.deepEqual(app.secondEnabled, [true])
+  assert.deepEqual(app.clockEnabled, [true])
+
   options.active = false
   app.render()
-  app.effects.at(-1)()
-  assert.equal(app.frames.size, 0)
-  assert.equal(app.listeners.size, 0)
-  assert.deepEqual(app.progressEnabled, [true, false])
+  assert.deepEqual(app.secondEnabled, [true, false])
+  assert.deepEqual(app.clockEnabled, [true, false])
 })
+
 test('timeline commits pointer and keyboard seeks and cancels abandoned drags', () => {
   const app = harness()
   app.render().slider.onValueChange(90000)
   app.render().slider.onValueCommitted(90000)
   assert.equal(app.calls[0].positionMs, 90_000)
+  assert.equal(app.cssVars.get('--timeline-position'), '50%')
+
   app.render().slider.thumbProps.onKeyDown({
     key: 'ArrowRight',
     currentTarget: { value: '94000' },
     preventDefault() {}
   })
   assert.equal(app.calls[1].positionMs, 95_000)
+
   app.render().slider.onValueChange(99000)
   app.render().slider.onPointerCancel()
-  assert.equal(app.render().slider.value, 95000)
+  assert.equal(app.render().slider.value, 30000)
   assert.equal(app.calls.length, 2)
 })
 
-test('animation updates controlled slider values and stops for hidden or stale playback', () => {
+test('centralized clock updates CSS variable at 60fps without React state churn and disables during drag', () => {
   const app = harness()
-  app.render()
-  const cleanup = app.effects.at(-1)()
-  app.frame(125)
-  assert.equal(app.render().slider.value, 30125)
-  app.frame(250)
-  assert.equal(app.render().slider.value, 30250)
-  app.frame(700)
-  assert.equal(app.render().slider.value, 30500, 'native clock extrapolation is bounded')
-  assert.equal(app.frames.size, 0)
-  app.progress.receivedAt = 700
-  app.document.visibilityState = 'hidden'
-  app.listeners.get('visibilitychange')()
-  assert.equal(app.frames.size, 0)
-  app.document.visibilityState = 'visible'
-  app.listeners.get('visibilitychange')()
-  assert.equal(app.frames.size, 1)
-  cleanup()
-  assert.equal(app.frames.size, 0)
-  assert.equal(app.listeners.size, 0)
-})
+  const first = app.render()
+  assert.equal(first.root['data-clock-driven'], 'true')
+  app.emitFrame(45_000)
+  assert.equal(app.cssVars.get('--timeline-position'), '25%')
 
-test('paused playback and drag previews do not run a frame loop; old revisions stop painting', () => {
-  const app = harness()
-  app.progress.status = 'paused'
-  app.render()
-  const stopPaused = app.effects.at(-1)()
-  assert.equal(app.render().slider.value, 30000)
-  assert.equal(app.frames.size, 0)
-  stopPaused()
-  app.progress.status = 'playing'
-  app.render()
-  const stopPlaying = app.effects.at(-1)()
-  app.replaceProgress({ revision: app.progress.revision + 1 })
-  app.frame(200)
-  assert.equal(app.render().slider.value, 30000)
-  assert.equal(app.frames.size, 0)
-  stopPlaying()
-  app.render().slider.onValueChange(90000)
-  app.render()
-  assert.equal(app.effects.at(-1)(), undefined)
-  assert.equal(app.frames.size, 0)
+  // Dragging pauses clock-driven CSS updates and gives control to slider state
+  app.render().slider.onValueChange(90_000)
+  const dragging = app.render()
+  assert.equal(dragging.root['data-clock-driven'], undefined)
+  assert.equal(dragging.slider.value, 90_000)
+  assert.equal(app.clockEnabled.at(-1), false)
 })

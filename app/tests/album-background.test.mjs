@@ -95,7 +95,10 @@ async function harness(t, { delayedImport = false } = {}) {
     react: React,
     'react/jsx-runtime': jsx,
     'motion/react': { useReducedMotion: () => false },
-    '@/motion': { useMotionPolicy: () => ({ mode: 'full', tokens: { baseMs: 180 } }) },
+    '@/motion': {
+      useMotionPolicy: () => ({ mode: 'full', tokens: { baseMs: 180 } }),
+      useSurfaceActive: () => true
+    },
     '@tauri-apps/api/core': { isTauri: () => true },
     '@/lib/diagnostics': { reportCaughtError: (...args) => errors.push(args) },
     '@/lib/platform': { isAndroid: () => false },

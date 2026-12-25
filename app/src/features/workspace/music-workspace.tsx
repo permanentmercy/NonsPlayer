@@ -41,6 +41,7 @@ import { PageErrorBoundary } from './page-error-boundary'
 import {
   OVERLAY_PRIORITY,
   SURFACE_Z,
+  SurfaceActivityProvider,
   pagePushTransition,
   useMotionPolicy,
   useOverlayLayer
@@ -507,12 +508,13 @@ export function MusicWorkspace({
             <TrackSearchContext.Provider
               value={isAndroid() && canSearchList ? listQuery : undefined}
             >
-              <div
-                className="flex min-h-0 flex-1"
-                aria-hidden={nowPlaying}
-                inert={nowPlaying}
-                style={nowPlaying ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
-              >
+              <SurfaceActivityProvider active={!nowPlaying}>
+                <div
+                  className="flex min-h-0 flex-1"
+                  aria-hidden={nowPlaying}
+                  inert={nowPlaying}
+                  style={nowPlaying ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
+                >
                 <main
                   id="music-content"
                   className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -922,6 +924,7 @@ export function MusicWorkspace({
                   </AnimatePresence>
                 </main>
               </div>
+              </SurfaceActivityProvider>
             </TrackSearchContext.Provider>
             {barMode === 'persistent' ? (
               isAndroid() ? (

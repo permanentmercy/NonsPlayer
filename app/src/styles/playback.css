@@ -316,6 +316,11 @@ button.now-playing-tag:focus-visible {
   width: 100%;
   align-items: center;
 }
+/* Drive the slider range fill directly from the centralized 60fps clock CSS variable
+   while idle (non-dragging) so React only reconciles once per second. */
+.playback-timeline[data-clock-driven='true'] [data-slot='slider-range'] {
+  width: var(--timeline-position) !important;
+}
 .playback-timeline-inline {
   grid-template-columns: 40px minmax(0, 1fr) 40px;
   gap: 12px;

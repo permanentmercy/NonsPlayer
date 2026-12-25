@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import type { CSSProperties, ReactNode } from 'react'
+import { SurfaceActivityProvider } from '../activity/surface-activity'
 import { useMotionPolicy } from '../policy'
 import { SURFACE_Z } from '../tokens'
 
@@ -75,7 +76,7 @@ export function FloatingChromeSurface({
         willChange: mode === 'off' ? undefined : 'transform, opacity'
       }}
     >
-      {children}
+      <SurfaceActivityProvider active={visible}>{children}</SurfaceActivityProvider>
     </Element>
   )
 }

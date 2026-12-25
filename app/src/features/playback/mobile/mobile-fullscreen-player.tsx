@@ -8,7 +8,13 @@ import { MobileSongMenuSheet } from '@/components/music/mobile-song-sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { DotNav } from '@/components/ui/dot-nav'
 import { TrackArtists } from '@/components/music/music-links'
-import { OVERLAY_PRIORITY, useGesture, useMotionPolicy, useOverlayLayer } from '@/motion'
+import {
+  OVERLAY_PRIORITY,
+  SurfaceActivityProvider,
+  useGesture,
+  useMotionPolicy,
+  useOverlayLayer
+} from '@/motion'
 import { useAndroidViewportState } from '@/lib/android-viewport'
 import {
   useMobileLyricsPage,
@@ -406,14 +412,16 @@ export function MobileFullscreenPlayer({
               aria-hidden={page !== 'overview' && !splitLandscape}
               inert={page !== 'overview' && !splitLandscape}
             >
-              <div className="mobile-fullscreen-artwork" aria-hidden="true">
-                <NowPlayingCover
-                  cover={track?.cover}
-                  size="original"
-                  priority="high"
-                  className="mobile-fullscreen-cover rounded-xl"
-                />
-              </div>
+              <SurfaceActivityProvider active={present && (page === 'overview' || splitLandscape)}>
+                <div className="mobile-fullscreen-artwork" aria-hidden="true">
+                  <NowPlayingCover
+                    cover={track?.cover}
+                    size="original"
+                    priority="high"
+                    className="mobile-fullscreen-cover rounded-xl"
+                  />
+                </div>
+              </SurfaceActivityProvider>
             </div>
             <div
               className="mobile-fullscreen-page mobile-fullscreen-lyrics now-playing-lyrics"
@@ -421,7 +429,9 @@ export function MobileFullscreenPlayer({
               aria-hidden={!lyricsShown}
               inert={!lyricsShown}
             >
-              {renderLyrics(present)}
+              <SurfaceActivityProvider active={present && lyricsShown}>
+                {renderLyrics(present && lyricsShown)}
+              </SurfaceActivityProvider>
             </div>
             <div
               key={track?.key}
@@ -429,7 +439,11 @@ export function MobileFullscreenPlayer({
               aria-hidden={!informationPage || splitLandscape}
               inert={!informationPage || splitLandscape}
             >
-              {(informationVisited || informationPage) && <NowPlayingInformation track={track} />}
+              <SurfaceActivityProvider active={present && informationPage && !splitLandscape}>
+                {(informationVisited || informationPage) && (
+                  <NowPlayingInformation track={track} />
+                )}
+              </SurfaceActivityProvider>
             </div>
           </div>
           {mvActive && mvLyricCard && <div className="mobile-mv-lyric-slot">{mvLyricCard}</div>}

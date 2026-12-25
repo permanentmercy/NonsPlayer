@@ -9,9 +9,9 @@ import {
   nativeCall,
   statusLabels,
   usePlayer,
-  useProgress,
   type Track
 } from '@/lib/player'
+import { usePlaybackClockEffect } from '@/features/playback/state/use-playback-clock'
 import { ActionButton } from '@/components/music/action-button'
 import { Cover } from '@/components/music/cover'
 import { trackDisplayTitle } from '@/components/music/track-title'
@@ -56,9 +56,12 @@ function MobilePlaybackToggle({
 }) {
   const { mode: motionMode, tokens } = useMotionPolicy()
   const tapScale = tokens.tapScale
-  const progress = useProgress()
-  const ratio = progress.durationMs > 0 ? Math.min(1, progress.positionMs / progress.durationMs) : 0
-  const dashOffset = RING_CIRCUMFERENCE * (1 - ratio)
+  const ringRef = useRef<SVGCircleElement | null>(null)
+  usePlaybackClockEffect((frame) => {
+    const circle = ringRef.current
+    if (!circle) return
+    circle.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - frame.ratio))
+  }, !disabled)
   return (
     <motion.button
       type="button"
@@ -71,12 +74,13 @@ function MobilePlaybackToggle({
       <svg className="mobile-playback-progress" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r={RING_RADIUS} className="mobile-playback-progress-track" />
         <circle
+          ref={ringRef}
           cx="18"
           cy="18"
           r={RING_RADIUS}
           className="mobile-playback-progress-value"
           strokeDasharray={RING_CIRCUMFERENCE}
-          strokeDashoffset={dashOffset}
+          strokeDashoffset={RING_CIRCUMFERENCE}
         />
       </svg>
       <AnimatePresence mode="wait" initial={false}>

@@ -23,6 +23,7 @@ function harness({ orientation = 'portrait' } = {}) {
     'lucide-react': {},
     '@/motion': {
       OVERLAY_PRIORITY: { sheetPanel: 30 },
+      SurfaceActivityProvider: ({ children }) => children,
       useMotionPolicy: () => ({
         mode: 'full',
         tokens: { sheetSpring: { type: 'tween', duration: 0.2, ease: [0.22, 1, 0.36, 1] } }
@@ -145,7 +146,7 @@ test('dot navigation switches among cover, lyrics and song information, keeps ly
   let view = app.render()
   assert.equal(view.props['data-mobile-view'], 'overview')
   assert.equal(app.rendered, 1)
-  assert.equal(app.lyricsActive, true)
+  assert.equal(app.lyricsActive, false)
   assert.equal(
     find(view, (node) => node.props?.['aria-label'] === '查看歌词'),
     undefined

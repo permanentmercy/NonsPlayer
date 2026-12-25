@@ -5,7 +5,7 @@ import { ContextMenu } from '@base-ui/react/context-menu'
 import { Copy } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
-import { useMotionPolicy } from '@/motion'
+import { useMotionPolicy, useSurfaceActive } from '@/motion'
 import { useSongActions } from '@/components/music/song-actions'
 import { isAndroid } from '@/lib/platform'
 import { currentPosition, nativeCall, useProgress } from '@/lib/player'
@@ -56,8 +56,9 @@ export default function LyricRenderer({
     () => (menu ? { getBoundingClientRect: () => new DOMRect(menu.x, menu.y) } : undefined),
     [menu]
   )
+  const surfaceActive = useSurfaceActive()
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
-  const enabled = visible && active
+  const enabled = visible && active && surfaceActive
   const progress = useProgress(enabled)
   const [renderer, setRenderer] = useState<LyricPlayerRef | null>(null)
   const retainRenderer = useCallback((value: LyricPlayerRef | null) => setRenderer(value), [])

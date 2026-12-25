@@ -1,7 +1,7 @@
 import { reportCaughtError } from '@/lib/diagnostics'
 import type { BackgroundRender, BaseRenderer } from '@applemusic-like-lyrics/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useMotionPolicy } from '@/motion'
+import { useMotionPolicy, useSurfaceActive } from '@/motion'
 import { useCoverImageSource } from '@/components/music/use-cover-source'
 import { useLyricsSettings } from '@/features/lyrics/use-lyrics-settings'
 import { isAndroid } from '@/lib/platform'
@@ -40,6 +40,7 @@ export function AlbumBackground({
   const { mode } = useMotionPolicy()
   const reduced = mode === 'off'
   const { backgroundSpeed, backgroundRenderer, staticBackground } = useLyricsSettings()
+  const surfaceActive = useSurfaceActive()
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   const [ready, setReady] = useState(false)
   const [hasTarget, setHasTarget] = useState(false)
@@ -178,9 +179,19 @@ export function AlbumBackground({
     const still = reduced || staticBackground
     background.setStaticMode(still)
     background.setFlowSpeed(still ? 0 : backgroundSpeed)
-    if (active && visible) background.resume()
+    if (active && visible && surfaceActive) background.resume()
     else background.pause()
-  }, [album, visible, active, ready, reduced, hasLyrics, backgroundSpeed, staticBackground])
+  }, [
+    album,
+    visible,
+    active,
+    surfaceActive,
+    ready,
+    reduced,
+    hasLyrics,
+    backgroundSpeed,
+    staticBackground
+  ])
   return (
     <div
       className="album-background pointer-events-none absolute inset-0 overflow-hidden"

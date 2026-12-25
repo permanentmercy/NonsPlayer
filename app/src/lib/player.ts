@@ -8,13 +8,7 @@ import { createPrivateFm } from '@/features/discovery/private-fm'
 import { isTauri, convertFileSrc } from '@tauri-apps/api/core'
 import { diagnosticInvoke as invoke } from '@/lib/diagnostics'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useSurfaceActive } from '@/motion/activity/surface-activity'
-import {
-  createPlaybackClock,
-  type PlaybackClockFrame,
-  type PlaybackClockListener
-} from '@/features/playback/state/playback-clock'
+import { useMemo, useSyncExternalStore } from 'react'
 import {
   createPlayerStore,
   selectPlayerFields,
@@ -154,71 +148,14 @@ export function usePlayer(...fields: (keyof PlayerSnapshot)[]) {
   return useSyncExternalStore(playerStore.subscribeState, getSnapshot)
 }
 const subscribeNothing = (_listener: () => void) => () => {}
-export const useProgress = (enabled = true) => {
-  const surfaceActive = useSurfaceActive()
-  const active = enabled && surfaceActive
-  return useSyncExternalStore(
-    active ? playerStore.subscribeProgress : subscribeNothing,
+export const useProgress = (enabled = true) =>
+  useSyncExternalStore(
+    enabled ? playerStore.subscribeProgress : subscribeNothing,
     playerStore.getProgress
   )
-}
 export const getPlayer = playerStore.getSnapshot
 export const getProgress = playerStore.getProgress
-
-const playbackClock = createPlaybackClock({
-  getProgress: playerStore.getProgress,
-  subscribeProgress: playerStore.subscribeProgress
-})
-
-export type { PlaybackClockFrame }
-
-export const subscribePlaybackClock = playbackClock.subscribe
-
-/**
- * Subscribe to the centralized 60fps playback clock without triggering React re-renders.
- * Automatically pauses when the enclosing SurfaceActivityProvider is inactive.
- */
-export function usePlaybackClockEffect(onFrame: PlaybackClockListener, enabled = true) {
-  const surfaceActive = useSurfaceActive()
-  const active = enabled && surfaceActive
-  const callbackRef = useRef(onFrame)
-  callbackRef.current = onFrame
-  useEffect(() => {
-    if (!active) return
-    return playbackClock.subscribe((frame) => callbackRef.current(frame))
-  }, [active])
-}
-
-/**
- * Low-frequency (1Hz) React playback clock for elapsed/remaining time labels.
- * Re-renders only when the whole second, duration, or playback status changes.
- */
-export function usePlaybackSecond(enabled = true) {
-  const surfaceActive = useSurfaceActive()
-  const active = enabled && surfaceActive
-  const [state, setState] = useState(() => {
-    const frame = playbackClock.getSnapshot()
-    return {
-      second: Math.floor(Math.max(0, frame.positionMs) / 1000),
-      durationMs: frame.durationMs,
-      status: frame.status
-    }
-  })
-  useEffect(() => {
-    if (!active) return
-    return playbackClock.subscribe((frame) => {
-      const second = Math.floor(Math.max(0, frame.positionMs) / 1000)
-      setState((previous) =>
-        previous.second === second &&
-        previous.durationMs === frame.durationMs &&
-        previous.status === frame.status
-          ? previous
-          : { second, durationMs: frame.durationMs, status: frame.status }
-      )
-    })
-  }, [active])
-  return state
-}
+export const subscribeProgress = playerStore.subscribeProgress
 
 /** Fine-grained selector for the active track key without subscribing to unrelated queue edits. */
 export function useCurrentTrackKey(): string | undefined {
