@@ -468,7 +468,7 @@
   will-change: auto;
 }
 .mobile-fullscreen-player[data-landscape-split='true']
-  .mobile-fullscreen-page:not(.mobile-fullscreen-information) {
+  .mobile-fullscreen-page:not(.mobile-fullscreen-lyrics):not(.mobile-fullscreen-information) {
   display: contents;
 }
 .mobile-fullscreen-player[data-landscape-split='true'] .mobile-fullscreen-information {
@@ -550,16 +550,19 @@
   gap: 4px;
 }
 .mobile-fullscreen-player[data-landscape-split='true'] .mobile-fullscreen-lyrics {
+  display: block;
   grid-column: 2;
   grid-row: 1 / -1;
   position: relative;
   inset: auto;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
   opacity: 1;
   transform: none;
   visibility: visible;
   pointer-events: auto;
+  touch-action: none;
   cursor: default;
 }
 .mobile-fullscreen-player[data-landscape-split='true'] .mobile-lyric-controls {
