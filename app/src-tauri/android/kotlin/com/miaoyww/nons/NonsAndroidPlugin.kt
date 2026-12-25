@@ -60,7 +60,10 @@ class NonsAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         initTlsVerifier(activity.applicationContext)
-        activity.runOnUiThread { windowLayout = AndroidWindowLayout(activity, webView) }
+        activity.runOnUiThread {
+            WebView.setWebContentsDebuggingEnabled(true)
+            windowLayout = AndroidWindowLayout(activity, webView)
+        }
     }
 
     @Command
