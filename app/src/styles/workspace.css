@@ -14,6 +14,16 @@
   --library-primary-bg: oklch(0.26 0.055 264);
 }
 
+.workspace-dialog-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.workspace-dialog-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Keep the native scroll interaction with a quiet, rounded page scrollbar. */
 #music-content > :is(.music-library, .relative.overflow-auto) {
   --page-scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 45%, transparent);

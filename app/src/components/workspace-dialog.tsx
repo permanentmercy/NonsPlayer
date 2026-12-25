@@ -87,7 +87,7 @@ export function WorkspaceDialogPopup({
           <div className="mx-3 border-t border-border" role="separator" />
           <nav
             aria-label={`${title}导航`}
-            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-3 py-3"
+            className="workspace-dialog-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-3 py-3"
           >
             {navigation}
           </nav>
@@ -100,7 +100,7 @@ export function WorkspaceDialogPopup({
           key={contentKey}
           aria-label={contentLabel}
           className={cn(
-            'min-w-0 flex-1 overflow-auto bg-background p-5 pt-14 sm:p-10',
+            'workspace-dialog-scroll min-w-0 flex-1 overflow-auto bg-background p-5 pt-14 sm:p-10',
             contentClassName
           )}
         >
