@@ -175,6 +175,11 @@ export function TabPager({ tabs, activeIndex, renderTab, visible }: TabPagerProp
     if (current) ensureTabMounted(current.id)
   }, [activeIndex, tabKey, ensureTabMounted])
 
+  // Re-sync off-screen slot visibility when tabs are added/removed dynamically.
+  useLayoutEffect(() => {
+    syncSlotVisibility(offsetRef.current)
+  }, [tabKey, mountedTabs, syncSlotVisibility])
+
   const globalView = navigation.page.view
   const globalQuery = navigation.page.query
   useEffect(() => {

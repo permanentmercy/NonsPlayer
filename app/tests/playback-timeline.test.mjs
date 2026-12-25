@@ -22,15 +22,19 @@ function harness(options = { layout: 'edge', showTimeOnHover: true }) {
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: {
+      useEffect() {},
       useRef(initial) {
         const slot = cursor++
         if (!(slot in values)) {
           values[slot] = {
-            current: initial ?? {
-              style: {
-                setProperty: (key, val) => cssVars.set(key, val)
-              }
-            }
+            current:
+              slot === 0
+                ? {
+                    style: {
+                      setProperty: (key, val) => cssVars.set(key, val)
+                    }
+                  }
+                : initial
           }
         }
         return values[slot]
@@ -154,7 +158,7 @@ test('timeline commits pointer and keyboard seeks and cancels abandoned drags', 
 
   app.render().slider.onValueChange(99000)
   app.render().slider.onPointerCancel()
-  assert.equal(app.render().slider.value, 30000)
+  assert.equal(app.render().slider.value, 95000)
   assert.equal(app.calls.length, 2)
 })
 
@@ -162,6 +166,11 @@ test('centralized clock updates CSS variable at 60fps without React state churn 
   const app = harness()
   const first = app.render()
   assert.equal(first.root['data-clock-driven'], 'true')
+  assert.equal(
+    first.root.style,
+    undefined,
+    'root must not overwrite --timeline-position via React style'
+  )
   app.emitFrame(45_000)
   assert.equal(app.cssVars.get('--timeline-position'), '25%')
 
@@ -171,4 +180,17 @@ test('centralized clock updates CSS variable at 60fps without React state churn 
   assert.equal(dragging.root['data-clock-driven'], undefined)
   assert.equal(dragging.slider.value, 90_000)
   assert.equal(app.clockEnabled.at(-1), false)
+})
+
+test('committed seek holds target position against stale native frames until settled', () => {
+  const app = harness()
+  app.render().slider.onValueChange(90_000)
+  app.render().slider.onValueCommitted(90_000)
+  app.render()
+  // Stale native frame at 30_000ms arrives before seek completes: must not snap back.
+  app.emitFrame(30_000)
+  assert.equal(app.cssVars.get('--timeline-position'), '50%')
+  // Native seek completes around 90_200ms: clock resumes normal tracking.
+  app.emitFrame(90_200)
+  assert.equal(app.cssVars.get('--timeline-position'), `${(90_200 / 180_000) * 100}%`)
 })

@@ -38,14 +38,19 @@ export function usePlaybackClockEffect(onFrame: PlaybackClockListener, enabled =
 export function usePlaybackSecond(enabled = true) {
   const surfaceActive = useSurfaceActive()
   const active = enabled && surfaceActive
-  const [state, setState] = useState(() => {
+  const readCurrent = () => {
     const frame = playbackClock.getSnapshot()
     return {
       second: Math.floor(Math.max(0, frame.positionMs) / 1000),
       durationMs: frame.durationMs,
       status: frame.status
     }
-  })
+  }
+  const [state, setState] = useState(readCurrent)
+  const wasActiveRef = useRef(active)
+  const justActivated = active && !wasActiveRef.current
+  wasActiveRef.current = active
+  const current = justActivated ? readCurrent() : state
   useEffect(() => {
     if (!active) return
     return playbackClock.subscribe((frame) => {
@@ -59,5 +64,5 @@ export function usePlaybackSecond(enabled = true) {
       )
     })
   }, [active])
-  return state
+  return current
 }

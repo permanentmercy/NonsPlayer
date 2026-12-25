@@ -87,7 +87,15 @@ function App() {
                             </>
                           ) : (
                             <>
-                              <Suspense fallback={null}>
+                              <Suspense
+                                fallback={
+                                  isAndroid() ? (
+                                    <header className="android-titlebar" aria-hidden="true" />
+                                  ) : (
+                                    <div className="titlebar" aria-hidden="true" />
+                                  )
+                                }
+                              >
                                 {isAndroid() ? (
                                   <AndroidTitlebar playerMode={nowPlaying} />
                                 ) : (

@@ -113,11 +113,22 @@ export function createPlaybackClock(deps: PlaybackClockDeps) {
     }
   }
 
+  function onVisibilityChange() {
+    if (isDocumentHidden()) {
+      stopLoop()
+      return
+    }
+    onProgressEvent()
+  }
+
   function subscribe(listener: PlaybackClockListener): () => void {
     const wasEmpty = listeners.size === 0
     listeners.add(listener)
     if (wasEmpty) {
       unsubProgress = deps.subscribeProgress(onProgressEvent)
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', onVisibilityChange)
+      }
     }
     // Deliver current frame immediately so newly mounted / re-activated surfaces paint in sync.
     if (!isDocumentHidden()) {
@@ -130,6 +141,9 @@ export function createPlaybackClock(deps: PlaybackClockDeps) {
         stopLoop()
         unsubProgress?.()
         unsubProgress = null
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', onVisibilityChange)
+        }
       }
     }
   }

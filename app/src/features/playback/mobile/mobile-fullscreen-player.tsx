@@ -160,10 +160,14 @@ export function MobileFullscreenPlayer({
   useEffect(() => {
     if (splitLandscape) {
       pageProgress.stop()
+      if (trackRef.current) trackRef.current.style.willChange = ''
       return
     }
     settlePage(-pageIndex)
-    return () => pageProgress.stop()
+    return () => {
+      pageProgress.stop()
+      if (trackRef.current) trackRef.current.style.willChange = ''
+    }
   }, [pageIndex, present, motionMode, pageProgress, tokens.sheetSpring, splitLandscape])
 
   useEffect(() => {

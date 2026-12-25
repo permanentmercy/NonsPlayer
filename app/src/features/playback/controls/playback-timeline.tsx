@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { formatTime, nativeCall } from '@/lib/player'
 import {
@@ -6,6 +6,12 @@ import {
   usePlaybackSecond
 } from '@/features/playback/state/use-playback-clock'
 import { PlayerSlider } from '@/features/playback/controls/player-slider'
+
+const SEEK_SETTLE_WINDOW_MS = 450
+
+function readNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
 
 export function PlaybackTimeline({
   onError,
@@ -22,40 +28,63 @@ export function PlaybackTimeline({
 }) {
   const clock = usePlaybackSecond(active)
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const pendingSeekRef = useRef<{ targetMs: number; expiresAt: number } | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
+  const [pendingSeekMs, setPendingSeekMs] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [focused, setFocused] = useState(false)
   const durationMs = clock.durationMs
-  const position = Math.min(drag ?? clock.second * 1000, Math.max(1, durationMs))
+  const position = Math.min(drag ?? pendingSeekMs ?? clock.second * 1000, Math.max(1, durationMs))
   const labelsVisible = layout !== 'edge' && !showTimeOnHover
   const disabled =
     !isTauri() || !durationMs || ['stopped', 'error', 'loading'].includes(clock.status)
   const clockDriven = active && drag === null && !disabled
 
-  // Drive the filled track at 60fps via CSS custom property without triggering React re-renders.
-  usePlaybackClockEffect((frame) => {
+  const writePositionVar = (pct: number) => {
     const node = rootRef.current
     if (!node) return
-    node.style.setProperty('--timeline-position', `${frame.ratio * 100}%`)
+    node.style.setProperty('--timeline-position', `${Math.max(0, Math.min(100, pct))}%`)
+  }
+
+  // Sync CSS variable when not driven by the 60fps clock (dragging, disabled, or initial paint).
+  useEffect(() => {
+    if (clockDriven && pendingSeekRef.current === null) return
+    writePositionVar((position / Math.max(1, durationMs)) * 100)
+  }, [clockDriven, position, durationMs])
+
+  // Drive the filled track and thumb at 60fps via CSS custom property without React re-renders.
+  usePlaybackClockEffect((frame) => {
+    const pending = pendingSeekRef.current
+    if (pending) {
+      const settled =
+        Math.abs(frame.positionMs - pending.targetMs) <= 1000 || readNow() >= pending.expiresAt
+      if (!settled) {
+        writePositionVar((pending.targetMs / Math.max(1, frame.durationMs)) * 100)
+        return
+      }
+      pendingSeekRef.current = null
+      setPendingSeekMs(null)
+    }
+    writePositionVar(frame.ratio * 100)
   }, clockDriven)
 
   function commit(value: number) {
     void nativeCall('player_seek', { positionMs: value }).catch(onError)
-    const node = rootRef.current
-    if (node && durationMs > 0) {
-      const pct = Math.max(0, Math.min(100, (value / durationMs) * 100))
-      node.style.setProperty('--timeline-position', `${pct}%`)
+    pendingSeekRef.current = {
+      targetMs: value,
+      expiresAt: readNow() + SEEK_SETTLE_WINDOW_MS
+    }
+    setPendingSeekMs(value)
+    if (durationMs > 0) {
+      writePositionVar((value / durationMs) * 100)
     }
     setDrag(null)
   }
-
-  const fallbackPct = `${(position / Math.max(1, durationMs)) * 100}%`
 
   return (
     <div
       ref={rootRef}
       data-clock-driven={clockDriven ? 'true' : undefined}
-      style={{ '--timeline-position': fallbackPct } as CSSProperties}
       className={`playback-timeline playback-timeline-${layout} text-xs tabular-nums text-muted-foreground`}
     >
       {labelsVisible && <span className="timeline-elapsed">{formatTime(position)}</span>}

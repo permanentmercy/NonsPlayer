@@ -109,7 +109,7 @@ function WorkspacePageLayer({
   children: React.ReactNode
 }) {
   const isPresent = useIsPresent()
-  const [animating, setAnimating] = useState(false)
+  const layerRef = useRef<HTMLDivElement | null>(null)
   const pageZ = isAndroid()
     ? isPresent
       ? direction === 'pop'
@@ -121,6 +121,7 @@ function WorkspacePageLayer({
     : undefined
   return (
     <motion.div
+      ref={layerRef}
       custom={direction}
       className={className}
       variants={variants}
@@ -128,11 +129,14 @@ function WorkspacePageLayer({
       animate={animate}
       exit={exit}
       transition={transition}
-      onAnimationStart={() => setAnimating(true)}
-      onAnimationComplete={() => setAnimating(false)}
+      onAnimationStart={() => {
+        if (layerRef.current && willChange) layerRef.current.style.willChange = willChange
+      }}
+      onAnimationComplete={() => {
+        if (layerRef.current) layerRef.current.style.willChange = ''
+      }}
       style={{
-        zIndex: pageZ,
-        willChange: animating ? willChange : undefined
+        zIndex: pageZ
       }}
     >
       {children}
@@ -435,7 +439,7 @@ export function MusicWorkspace({
 
   const { tabs: mobileTabs } = useMobileTabs()
   const mobileBatchActive = useMobileBatchActive()
-  const [pagerAnimating, setPagerAnimating] = useState(false)
+  const pagerShellRef = useRef<HTMLDivElement | null>(null)
   // If an online-only tab (discover/search) becomes hidden after disabling its adapter,
   // automatically redirect back to the always-available library (aggregate playlists) view.
   useEffect(() => {
@@ -536,6 +540,7 @@ export function MusicWorkspace({
                   >
                     {isAndroid() && (
                       <motion.div
+                        ref={pagerShellRef}
                         className="relative flex min-h-0 flex-1 flex-col"
                         initial={false}
                         animate={{
@@ -547,11 +552,17 @@ export function MusicWorkspace({
                                 : '-26%'
                         }}
                         transition={pagePushTransition(motionMode, direction === 'pop')}
-                        onAnimationStart={() => setPagerAnimating(true)}
-                        onAnimationComplete={() => setPagerAnimating(false)}
+                        onAnimationStart={() => {
+                          if (pagerShellRef.current && motionMode !== 'off') {
+                            pagerShellRef.current.style.willChange = 'transform'
+                          }
+                        }}
+                        onAnimationComplete={() => {
+                          if (pagerShellRef.current) {
+                            pagerShellRef.current.style.willChange = ''
+                          }
+                        }}
                         style={{
-                          willChange:
-                            pagerAnimating && motionMode !== 'off' ? 'transform' : undefined,
                           contain: 'layout paint'
                         }}
                       >

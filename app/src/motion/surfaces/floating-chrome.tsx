@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { SurfaceActivityProvider } from '../activity/surface-activity'
 import { useMotionPolicy } from '../policy'
 import { SURFACE_Z } from '../tokens'
@@ -42,7 +42,7 @@ export function FloatingChromeSurface({
   children
 }: FloatingChromeSurfaceProps) {
   const { mode, tokens } = useMotionPolicy()
-  const [animating, setAnimating] = useState(false)
+  const nodeRef = useRef<HTMLElement | null>(null)
   const baseX = centerX ? '-50%' : 0
   const baseY = centerY ? '-50%' : offsetY
   const hiddenTargetX = mode === 'off' ? baseX : centerX ? baseX : hiddenX
@@ -50,6 +50,7 @@ export function FloatingChromeSurface({
   const Element = as === 'nav' ? motion.nav : as === 'footer' ? motion.footer : motion.div
   return (
     <Element
+      ref={nodeRef as never}
       className={className}
       data-mobile-expanded={dataMobileExpanded ? '' : undefined}
       data-swipe-ignore={dataSwipeIgnore ? '' : undefined}
@@ -68,13 +69,20 @@ export function FloatingChromeSurface({
             }
       }
       transition={tokens.islandSpring}
-      onAnimationStart={() => setAnimating(true)}
-      onAnimationComplete={() => setAnimating(false)}
+      onAnimationStart={() => {
+        if (nodeRef.current && mode !== 'off') {
+          nodeRef.current.style.willChange = 'transform, opacity'
+        }
+      }}
+      onAnimationComplete={() => {
+        if (nodeRef.current) {
+          nodeRef.current.style.willChange = ''
+        }
+      }}
       style={{
         zIndex: SURFACE_Z.floatingChrome,
         ...style,
-        pointerEvents: visible ? 'auto' : 'none',
-        willChange: animating && mode !== 'off' ? 'transform, opacity' : undefined
+        pointerEvents: visible ? 'auto' : 'none'
       }}
     >
       <SurfaceActivityProvider active={visible}>{children}</SurfaceActivityProvider>
