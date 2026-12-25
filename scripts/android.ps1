@@ -61,7 +61,9 @@ try {
     } else {
         if ($Vite) {
             Write-Host 'Starting Android Vite debug using build.devUrl (Vite).'
-            & pnpm --dir app tauri android dev
+            $nonsDevArgs = @('tauri', 'android', 'dev')
+            if ($env:TAURI_DEV_HOST) { $nonsDevArgs += @('--host', $env:TAURI_DEV_HOST) }
+            & pnpm --dir app @nonsDevArgs
             if ($LASTEXITCODE -ne 0) { throw "Android Vite debug failed with exit code $LASTEXITCODE" }
             exit $LASTEXITCODE
         }
