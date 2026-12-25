@@ -444,6 +444,19 @@ fn thumbnail(
         let uri = Uri::CreateUri(&HSTRING::from(cover)).map_err(|e| format!("CreateUri: {e}"))?;
         RandomAccessStreamReference::CreateFromUri(&uri)
             .map_err(|e| format!("CreateFromUri: {e}"))?
+    } else if cover.starts_with("//") {
+        let uri = Uri::CreateUri(&HSTRING::from(format!("https:{cover}")))
+            .map_err(|e| format!("CreateUri: {e}"))?;
+        RandomAccessStreamReference::CreateFromUri(&uri)
+            .map_err(|e| format!("CreateFromUri: {e}"))?
+    } else if cover.starts_with("data:")
+        || (cover.contains("://") && !cover.starts_with("file://"))
+    {
+        crate::infrastructure::diagnostics::warn(
+            "media.thumbnail.unsupported_scheme",
+            "跳过非本地文件且非 HTTP(S) 的系统媒体封面地址",
+        );
+        return Ok(None);
     } else {
         let file = windows::Storage::StorageFile::GetFileFromPathAsync(&HSTRING::from(cover))
             .map_err(|e| format!("GetFileFromPathAsync: {e}"))?
