@@ -33,10 +33,10 @@ import { SongContextMenu } from '@/components/music/song-actions'
 import { TrackTitle } from '@/components/music/track-title'
 // Layout and interaction adapted from YesPlayMusic src/views/library.vue.
 // Copyright (c) 2020-2023 qier222, MIT. See notices/YesPlayMusic-LICENSE.txt.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { ChevronRight, Play, RefreshCw } from 'lucide-react'
-import { errorText, nativeCall, usePlayer, type Track } from '@/lib/player'
+import { errorText, nativeCall, useCurrentTrackKey, type Track } from '@/lib/player'
 import {
   getLibraryCollections,
   getLibraryHistory,
@@ -91,7 +91,7 @@ const tabs = [
   { value: 'history', label: '听歌记录' }
 ] as const
 
-function CollectionCards({
+const CollectionCards = memo(function CollectionCards({
   items,
   busy,
   onOpen,
@@ -133,7 +133,7 @@ function CollectionCards({
       )}
     </div>
   )
-}
+})
 
 export default function MobileMusicLibrary({
   onError,
@@ -157,8 +157,7 @@ export default function MobileMusicLibrary({
   const replacement = useAggregateReplacement()
   const { page, navigate } = useMusicNavigation()
   const sources = useMusicSources()
-  const player = usePlayer('index', 'queue')
-  const currentKey = player.index !== null ? player.queue[player.index]?.key : undefined
+  const currentKey = useCurrentTrackKey()
   const [summaryState, setSummary] = useState<LibrarySummary | undefined>(() =>
     profile ? peekMusicLibrary(profile.userId, profile.reference?.source) : undefined
   )

@@ -26,7 +26,9 @@ import {
 } from 'lucide-react'
 import {
   createContext,
+  useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -47,6 +49,10 @@ import { useAccount } from '@/features/account/account'
 import { LocalTagEditorDialog } from '@/features/local/tag-editor-dialog'
 import { useDownloads } from '@/features/downloads/download-provider'
 import { ActionButton } from '@/components/music/action-button'
+import {
+  MobileSongMenuSheetHost,
+  type MobileSongMenuSheetProps
+} from '@/components/music/mobile-song-sheet'
 import { SongInformationContent } from './song-information'
 export function songCopyName(track: Track) {
   return `${track.title} - ${track.artist}`
@@ -65,6 +71,7 @@ const SongActionsContext = createContext<{
     notice?: string | ((result: unknown) => string | undefined)
   ) => void
   copy: (text: string) => void
+  openMobileMenu?: (request: MobileSongMenuSheetProps) => void
 } | null>(null)
 
 export function useSongActions() {
@@ -83,62 +90,86 @@ export function SongActionsProvider({
   onNotice: (message: string) => void
 }) {
   const { statuses } = useMusicSources()
-  const sources = statuses.filter((status) => status.enabled).map((status) => status.descriptor)
-  const songLink = (track: Track) => trackShareLink(track, sources)
+  const sources = useMemo(
+    () => statuses.filter((status) => status.enabled).map((status) => status.descriptor),
+    [statuses]
+  )
+  const sourcesRef = useRef(sources)
+  sourcesRef.current = sources
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
+  const onNoticeRef = useRef(onNotice)
+  onNoticeRef.current = onNotice
+  const songLink = useCallback((track: Track) => trackShareLink(track, sourcesRef.current), [])
   const [collectTrack, setCollectTrack] = useState<Track>()
   const [aggregateTrack, setAggregateTrack] = useState<Track>()
   const [collectGroup, setCollectGroup] = useState<Track[]>()
   const [track, setTrack] = useState<Track>()
   const [editTrack, setEditTrack] = useState<Track>()
   const [deleteTrack, setDeleteTrack] = useState<Track>()
+  const [mobileMenuRequest, setMobileMenuRequest] = useState<MobileSongMenuSheetProps | null>(null)
   const [deleting, setDeleting] = useState(false)
   const copying = useRef(false)
-  function run(
-    operation: () => void | Promise<unknown>,
-    notice?: string | ((result: unknown) => string | undefined)
-  ) {
-    void Promise.resolve()
-      .then(operation)
-      .then((result) => {
-        const message = typeof notice === 'function' ? notice(result) : notice
-        if (message) onNotice(message)
-      })
-      .catch((cause) => {
-        reportCaughtError('songActions.run', cause)
-        onError(cause)
-      })
-  }
-  async function copy(text: string) {
+  const run = useCallback(
+    (
+      operation: () => void | Promise<unknown>,
+      notice?: string | ((result: unknown) => string | undefined)
+    ) => {
+      void Promise.resolve()
+        .then(operation)
+        .then((result) => {
+          const message = typeof notice === 'function' ? notice(result) : notice
+          if (message) onNoticeRef.current(message)
+        })
+        .catch((cause) => {
+          reportCaughtError('songActions.run', cause)
+          onErrorRef.current(cause)
+        })
+    },
+    []
+  )
+  const copy = useCallback(async (text: string) => {
     if (!text || copying.current) return
     copying.current = true
     try {
       await writeText(text)
-      onNotice('已复制到剪贴板。')
+      onNoticeRef.current('已复制到剪贴板。')
     } catch (cause) {
       reportCaughtError('app/src/components/music/song-actions.tsx', cause)
 
-      onError(cause)
+      onErrorRef.current(cause)
     } finally {
       copying.current = false
     }
-  }
+  }, [])
+  const openMobileMenu = useCallback((request: MobileSongMenuSheetProps) => {
+    request.onMvMenuOpen?.()
+    setMobileMenuRequest(request)
+  }, [])
+  const contextValue = useMemo(
+    () => ({
+      songLink,
+      collect: setCollectTrack,
+      collectAggregate: setAggregateTrack,
+      collectGroup: setCollectGroup,
+      details: setTrack,
+      edit: setEditTrack,
+      confirmDeleteLocal: setDeleteTrack,
+      run,
+      copy: (text: string) => {
+        void copy(text)
+      },
+      openMobileMenu
+    }),
+    [songLink, run, copy, openMobileMenu]
+  )
   return (
-    <SongActionsContext.Provider
-      value={{
-        songLink,
-        collect: setCollectTrack,
-        collectAggregate: setAggregateTrack,
-        collectGroup: setCollectGroup,
-        details: setTrack,
-        edit: setEditTrack,
-        confirmDeleteLocal: setDeleteTrack,
-        run,
-        copy: (text) => {
-          void copy(text)
-        }
-      }}
-    >
+    <SongActionsContext.Provider value={contextValue}>
       {children}
+      <MobileSongMenuSheetHost
+        request={mobileMenuRequest}
+        onClose={() => setMobileMenuRequest(null)}
+      />
       <AggregatePlaylistPicker
         track={aggregateTrack ?? collectTrack}
         tracks={collectGroup}

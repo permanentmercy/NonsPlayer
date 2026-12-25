@@ -37,7 +37,7 @@ import { PlayingIndicator } from '@/components/music/playing-indicator'
 import { useAccount } from '@/features/account/account'
 import { useTrackColumnSizing } from './track-column-sizing'
 import { SongContextMenu, useSongActions } from '@/components/music/song-actions'
-import { MobileSongMenuSheet } from '@/components/music/mobile-song-sheet'
+import type { MobileSongMenuSheetProps } from '@/components/music/mobile-song-sheet'
 import { TrackIdentity, TrackSourceLabel } from '@/components/music/track-identity'
 import type { ReactNode } from 'react'
 import { useInterfaceDensity } from '@/features/settings/appearance/use-interface-density'
@@ -169,6 +169,7 @@ interface TrackRowProps {
   onRemoveTrack?: (track: Track, index: number) => void | Promise<unknown>
   onRemoveTrackFromSource?: (track: Track, index: number) => void | Promise<unknown>
   onAppendTrack?: (track: Track) => void
+  onOpenMobileMenu?: (request: MobileSongMenuSheetProps) => void
   isRowClickSuppressed: () => boolean
 }
 
@@ -202,6 +203,7 @@ const TrackRow = memo(function TrackRow({
   onRemoveTrack,
   onRemoveTrackFromSource,
   onAppendTrack,
+  onOpenMobileMenu,
   isRowClickSuppressed
 }: TrackRowProps) {
   const {
@@ -275,36 +277,8 @@ const TrackRow = memo(function TrackRow({
     }
   }, [favorite, toggleLike, track])
 
-  return (
-    <SongContextMenu
-      track={track}
-      onOpenChange={onMenuOpenChange}
-      onPlay={handlePlay}
-      busy={busy}
-      onRemove={handleRemove}
-      onRemoveFromSource={handleRemoveFromSource}
-      removeLabel={removeLabel}
-      removeFromSourceLabel={removeFromSourceLabel}
-      render={
-        <tr
-          ref={measureRow}
-          data-index={rowIndex}
-          onDoubleClick={handleDoubleClick}
-          onClick={handleClick}
-          onKeyDown={handleKeyDown}
-          className="track-row group"
-          data-current={current}
-          aria-current={current ? 'true' : undefined}
-          data-drag-source={dragSource ? 'true' : undefined}
-          data-drag-edge={dragEdge}
-          style={
-            dragSource && dragOffset !== undefined
-              ? { transform: `translate3d(0, ${dragOffset}px, 0)` }
-              : undefined
-          }
-        />
-      }
-    >
+  const cells = (
+    <>
       {(!mobile || selection) && (
         <td className="text-center tabular-nums text-muted-foreground">
           {selection ? (
@@ -440,16 +414,65 @@ const TrackRow = memo(function TrackRow({
           onDoubleClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <MobileSongMenuSheet
-            track={track}
-            busy={busy}
-            onRemove={handleRemove}
-            removeLabel={removeLabel}
-            onRemoveFromSource={handleRemoveFromSource}
-            removeFromSourceLabel={removeFromSourceLabel}
-          />
+          <ActionButton
+            variant="ghost"
+            size="icon-sm"
+            className="track-menu-button"
+            aria-label={`${track.title} 的操作菜单`}
+            disabled={busy}
+            onClick={() =>
+              onOpenMobileMenu?.({
+                track,
+                busy,
+                onRemove: handleRemove,
+                removeLabel,
+                onRemoveFromSource: handleRemoveFromSource,
+                removeFromSourceLabel
+              })
+            }
+          >
+            <Ellipsis aria-hidden="true" />
+          </ActionButton>
         </td>
       )}
+    </>
+  )
+
+  const rowProps = {
+    ref: measureRow,
+    'data-index': rowIndex,
+    onDoubleClick: handleDoubleClick,
+    onClick: handleClick,
+    onKeyDown: handleKeyDown,
+    className: 'track-row group',
+    'data-current': current,
+    'aria-current': current ? ('true' as const) : undefined,
+    'data-drag-source': dragSource ? 'true' : undefined,
+    'data-drag-edge': dragEdge,
+    style:
+      dragSource && dragOffset !== undefined
+        ? { transform: `translate3d(0, ${dragOffset}px, 0)` }
+        : undefined
+  }
+
+  // Mobile rows are pure presentational dumb rows: skip per-row ContextMenu state machines.
+  if (mobile) {
+    return <tr {...rowProps}>{cells}</tr>
+  }
+
+  return (
+    <SongContextMenu
+      track={track}
+      onOpenChange={onMenuOpenChange}
+      onPlay={handlePlay}
+      busy={busy}
+      onRemove={handleRemove}
+      onRemoveFromSource={handleRemoveFromSource}
+      removeLabel={removeLabel}
+      removeFromSourceLabel={removeFromSourceLabel}
+      render={<tr {...rowProps} />}
+    >
+      {cells}
     </SongContextMenu>
   )
 })
@@ -1287,6 +1310,7 @@ export const TrackList = memo(function TrackList({
                     onRemoveTrack={onRemove}
                     onRemoveTrackFromSource={onRemoveFromSource}
                     onAppendTrack={onAppend}
+                    onOpenMobileMenu={songActions.openMobileMenu}
                     isRowClickSuppressed={rowClickSuppressed}
                   />
                 )
