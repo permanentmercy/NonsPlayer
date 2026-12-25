@@ -25,6 +25,7 @@ export function CurrentTrackLike({
     canToggleLike
   } = useAccount(track ? onlineReference(track)?.source : undefined)
   const songId = track ? favoriteId(track, profile?.reference) : undefined
+  if (track && (songId === undefined || canToggleLike === false)) return null
   const status = songId === undefined ? 'unknown' : favoriteStatus(songId)
   const liked = status === 'liked'
   const unknown = songId !== undefined && status === 'unknown'
