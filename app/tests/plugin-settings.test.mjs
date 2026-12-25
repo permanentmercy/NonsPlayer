@@ -159,14 +159,15 @@ test('plugin settings scopes native drops, serializes ZIP installs and removes i
     assert.match(document.querySelector('[role="alert"]').textContent, /\.zip/)
     await emit('drop', ['bad.zip', 'ONE.ZIP', 'ONE.ZIP'])
     assert.deepEqual(
-      calls.map(([, args]) => args.path),
+      calls.filter(([cmd]) => cmd === 'plugin_install').map(([, args]) => args.path),
       ['bad.zip', 'ONE.ZIP']
     )
+    assert.ok(calls.some(([cmd]) => cmd === 'plugin_discover'))
     assert.match(document.querySelector('[role="alert"]').textContent, /bad.zip：损坏的插件包/)
     await emit('drop', ['slow.zip'])
     await emit('drop', ['ignored.zip'])
     assert.deepEqual(
-      calls.map(([, args]) => args.path),
+      calls.filter(([cmd]) => cmd === 'plugin_install').map(([, args]) => args.path),
       ['bad.zip', 'ONE.ZIP', 'slow.zip']
     )
     await React.act(async () => finishInstall())
@@ -224,9 +225,10 @@ test('plugin settings scopes native drops, serializes ZIP installs and removes i
     assert.equal(upgradeProps.packageInfo.id, 'download')
     assert.equal(upgradeProps.installedVersion, '1.1.0')
     await React.act(async () => upgradeProps.onConfirm())
-    assert.equal(calls.at(-1)[0], 'plugin_install')
-    assert.equal(calls.at(-1)[1].path, 'upgrade.zip')
-    assert.equal(calls.at(-1)[1].confirmed, true)
+    assert.equal(calls.at(-2)[0], 'plugin_install')
+    assert.equal(calls.at(-2)[1].path, 'upgrade.zip')
+    assert.equal(calls.at(-2)[1].confirmed, true)
+    assert.equal(calls.at(-1)[0], 'plugin_discover')
     assert.equal(upgradeProps.packageInfo, undefined)
     assert.equal(document.querySelector('[aria-label="筛选插件能力"]'), null)
     assert.equal(list().querySelector('[aria-label="声明的权限"]'), null)
@@ -271,8 +273,9 @@ test('plugin settings scopes native drops, serializes ZIP installs and removes i
         .find((button) => button.textContent.includes('选择 ZIP'))
         .click()
     )
-    assert.equal(calls.at(-1)[0], 'plugin_install')
-    assert.equal(calls.at(-1)[1].path, 'chosen.zip')
+    assert.equal(calls.at(-2)[0], 'plugin_install')
+    assert.equal(calls.at(-2)[1].path, 'chosen.zip')
+    assert.equal(calls.at(-1)[0], 'plugin_discover')
     assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent, '已安装')
     assert.equal(document.querySelector('[aria-pressed=true]').textContent, '未加载')
     assert.equal(document.querySelector('[type=search]').value, '')
@@ -288,8 +291,9 @@ test('plugin settings scopes native drops, serializes ZIP installs and removes i
         .click()
     )
     assert.equal(dialogs.at(-1).directory, true)
-    assert.equal(calls.at(-1)[0], 'plugin_install')
-    assert.equal(calls.at(-1)[1].path, 'chosen-directory')
+    assert.equal(calls.at(-2)[0], 'plugin_install')
+    assert.equal(calls.at(-2)[1].path, 'chosen-directory')
+    assert.equal(calls.at(-1)[0], 'plugin_discover')
     const beforeEnable = calls.length
     await React.act(async () => document.querySelector('[aria-label="启用下载管理"]').click())
     assert.match(document.body.textContent, /敏感权限：读取 NonsPlayer 的音乐账号凭证/)

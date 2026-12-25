@@ -333,6 +333,7 @@ export function AdaptersPage() {
       await nativeCall('adapter_install', { path: review.path, authorized: true })
       setReview(undefined)
       setTrusted(false)
+      setQuery('')
       setTab('installed')
       invalidateNativeCache()
       await refresh()

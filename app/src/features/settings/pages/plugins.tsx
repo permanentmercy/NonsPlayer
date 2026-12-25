@@ -78,6 +78,7 @@ export function PluginsPage({ initialPluginId }: { initialPluginId?: string } = 
       }
     }
     await nativeCall('plugin_install', { path })
+    await nativeCall('plugin_discover')
     setQuery('')
     setStatusFilter('unloaded')
     setTab('installed')
@@ -233,6 +234,7 @@ export function PluginsPage({ initialPluginId }: { initialPluginId?: string } = 
               confirmed: true,
               expectedManifest: upgrade.manifest
             })
+            await nativeCall('plugin_discover')
             setUpgrade(undefined)
             setQuery('')
             setStatusFilter('all')
@@ -262,7 +264,8 @@ export function PluginsPage({ initialPluginId }: { initialPluginId?: string } = 
                 storeRunning.current = value
                 setStoreBusy(value)
               }}
-              onInstalled={() => {
+              onInstalled={async () => {
+                await nativeCall('plugin_discover')
                 setQuery('')
                 setStatusFilter('all')
                 setTab('installed')
