@@ -64,6 +64,7 @@ function lyricControl({ failure, desktop = true, android = false, offsetMs = 0 }
     },
     'lucide-react': {},
     '@/lib/player': {
+      usePlayer: () => ({ status: 'paused' }),
       useProgress: () => ({ status: 'paused', positionMs: 0 }),
       nativeCall: (command, args) => {
         calls.push({ command, ...args })

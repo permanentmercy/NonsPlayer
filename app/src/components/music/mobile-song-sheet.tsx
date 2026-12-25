@@ -16,14 +16,16 @@ import {
   Trash2,
   UserRound
 } from 'lucide-react'
-import { useState, type ButtonHTMLAttributes } from 'react'
+import { useId, useState, type ButtonHTMLAttributes } from 'react'
 import { useAccount } from '@/features/account/account'
 import { useDownloads } from '@/features/downloads/download-provider'
 import { useLocalPreferences } from '@/features/local/use-local-preferences'
 import type { EntityRef } from '@/features/music/types'
 import { favoriteId, favoriteNotificationMeta, onlineReference } from '@/features/music/references'
 import { useMusicNavigation } from '@/features/workspace/music-navigation'
+import { isAndroid } from '@/lib/platform'
 import { nativeCall, type Track } from '@/lib/player'
+import { OVERLAY_PRIORITY, useOverlayLayer } from '@/motion'
 import { ActionButton } from './action-button'
 import { Cover } from './cover'
 import { TrackArtists } from './music-links'
@@ -106,6 +108,13 @@ function MobileSongMenuSheetBody({
   onLocate,
   close
 }: MobileSongMenuSheetProps & { close: () => void }) {
+  const overlayId = useId()
+  useOverlayLayer({
+    id: `song-sheet:${overlayId}`,
+    active: isAndroid(),
+    priority: OVERLAY_PRIORITY.sheet,
+    onDismiss: close
+  })
   const actions = useSongActions()
   const downloads = useDownloads()
   const { navigate } = useMusicNavigation()

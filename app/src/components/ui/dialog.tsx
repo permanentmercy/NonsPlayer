@@ -3,10 +3,47 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { cn } from 'cn'
 
 import { Button } from '@/components/ui/button'
+import { isAndroid } from '@/lib/platform'
+import { OVERLAY_PRIORITY, useOverlayLayer } from '@/motion'
 import { XIcon } from 'lucide-react'
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ open, defaultOpen, onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  const id = React.useId()
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(Boolean(defaultOpen))
+  const controlled = open !== undefined
+  const active = isAndroid() && (controlled ? open : uncontrolledOpen)
+  const handleOpenChange = React.useCallback(
+    (next: boolean, eventDetails: DialogPrimitive.Root.ChangeEventDetails) => {
+      if (!controlled) setUncontrolledOpen(next)
+      onOpenChange?.(next, eventDetails)
+    },
+    [controlled, onOpenChange]
+  )
+  useOverlayLayer({
+    id: `dialog:${id}`,
+    active,
+    priority: OVERLAY_PRIORITY.dialog,
+    onDismiss: () => {
+      if (!controlled) setUncontrolledOpen(false)
+      onOpenChange?.(false, {
+        reason: 'escape-key',
+        event: new KeyboardEvent('keydown', { key: 'Escape' }),
+        cancel() {},
+        allowPropagation() {},
+        isCanceled: false,
+        isPropagationAllowed: false,
+        trigger: undefined
+      } as unknown as DialogPrimitive.Root.ChangeEventDetails)
+    }
+  })
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      open={controlled ? open : uncontrolledOpen}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
