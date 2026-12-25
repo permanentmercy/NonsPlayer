@@ -1,15 +1,25 @@
+/* Glass effect design tokens: single source of truth for translucent surfaces.
+   All glass chrome and overlays must reference these tokens rather than hardcoding
+   `backdrop-filter: blur(...)`, so disabling glass automatically disables GPU sampling
+   everywhere with zero missed selectors. */
+:root {
+  --glass-blur-md: blur(18px) saturate(1.2);
+  --glass-blur-lg: blur(24px);
+  --glass-surface-bg: color-mix(in oklch, var(--background) 72%, transparent);
+  --glass-overlay-bg: color-mix(in oklch, var(--background) 88%, transparent);
+  --glass-lyric-card-bg: rgb(10 10 12 / 30%);
+}
+
 /* Skip backdrop sampling and keep surfaces opaque when the glass effect is off. */
-:root[data-glass-effect='off'] .glass-surface,
-:root[data-glass-effect='off'] .mobile-navigation,
-:root[data-glass-effect='off'] .mv-lyric-card-surface,
+:root[data-glass-effect='off'] {
+  --glass-blur-md: none;
+  --glass-blur-lg: none;
+  --glass-surface-bg: var(--background);
+  --glass-overlay-bg: var(--background);
+  --glass-lyric-card-bg: rgb(10 10 12 / 82%);
+}
+
 :root[data-glass-effect='off'] [data-slot='dialog-overlay'] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-}
-:root[data-glass-effect='off'] .glass-surface,
-:root[data-glass-effect='off'] .mobile-navigation {
-  background: var(--background);
-}
-:root[data-glass-effect='off'] .mv-lyric-card-surface {
-  background: rgb(10 10 12 / 82%);
 }

@@ -380,9 +380,9 @@
   padding: 16px;
   border: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
   border-radius: 20px;
-  background: color-mix(in oklch, var(--background) 88%, transparent);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  background: var(--glass-overlay-bg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  backdrop-filter: var(--glass-blur-lg);
   box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
 }
 

@@ -14,6 +14,11 @@ export {
   type MotionMode,
   type MotionTimingMatrix
 } from './tokens'
+export {
+  SurfaceActivityProvider,
+  SurfaceActivityRoot,
+  useSurfaceActive
+} from './activity/surface-activity'
 export { MotionPolicyProvider, setMotionMode, useMotionMode, useMotionPolicy } from './policy'
 export {
   globalOverlayStack,

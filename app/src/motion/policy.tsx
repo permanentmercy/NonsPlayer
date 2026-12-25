@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode
 } from 'react'
+import { SurfaceActivityRoot } from './activity/surface-activity'
 import {
   applyMotionTokensToRoot,
   MOTION_MATRIX,
@@ -103,11 +104,13 @@ export function MotionPolicyProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <MotionPolicyContext.Provider value={value}>
-      <MotionConfig reducedMotion={effectiveMode === 'off' ? 'always' : 'user'}>
-        {children}
-      </MotionConfig>
-    </MotionPolicyContext.Provider>
+    <SurfaceActivityRoot>
+      <MotionPolicyContext.Provider value={value}>
+        <MotionConfig reducedMotion={effectiveMode === 'off' ? 'always' : 'user'}>
+          {children}
+        </MotionConfig>
+      </MotionPolicyContext.Provider>
+    </SurfaceActivityRoot>
   )
 }
 

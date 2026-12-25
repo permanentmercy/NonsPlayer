@@ -3,6 +3,7 @@ import { Music2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useCoverImageSource } from '@/components/music/use-cover-source'
 import type { CoverPriority } from '@/components/music/cover-queue'
+import { observeViewportOnce } from '@/lib/viewport-observer'
 
 export function Cover({
   cover,
@@ -25,17 +26,7 @@ export function Cover({
   const [visible, setVisible] = useState(false)
   useEffect(() => {
     if (loading === 'eager' || !host.current) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '200px' }
-    )
-    observer.observe(host.current)
-    return () => observer.disconnect()
+    return observeViewportOnce(host.current, () => setVisible(true), '200px')
   }, [loading])
   const [completeSource, setCompleteSource] = useState<string>()
   const [readySource, setReadySource] = useState<string>()

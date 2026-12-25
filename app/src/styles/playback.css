@@ -354,11 +354,11 @@ button.now-playing-tag:focus-visible {
 
 /* Shared translucent chrome; blur only these small, fixed surfaces. */
 .glass-surface {
-  background: color-mix(in oklch, var(--background) 72%, transparent);
+  background: var(--glass-surface-bg);
   border: 1px solid color-mix(in oklch, var(--foreground) 8%, transparent);
   /* Keep the standard property last so production optimization preserves it. */
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  backdrop-filter: var(--glass-blur-lg);
   box-shadow: 0 12px 40px rgb(0 0 0 / 14%);
 }
 .floating-playback {
