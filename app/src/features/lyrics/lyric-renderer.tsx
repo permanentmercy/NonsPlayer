@@ -67,6 +67,8 @@ export default function LyricRenderer({
   const reduced = mode === 'off'
   const playing = progress.status === 'playing'
   const pausedPosition = playing ? 0 : progress.positionMs
+  const stableTimeRef = useRef(progress.positionMs - offsetMs)
+  if (!playing) stableTimeRef.current = progress.positionMs - offsetMs
   const lastFont = useRef<string | undefined>(undefined)
   const fontSignature = `${lyricFont}:${fontWeight}:${fontScale}`
   useEffect(() => {
@@ -102,12 +104,20 @@ export default function LyricRenderer({
   useEffect(() => {
     const player = renderer?.lyricPlayer
     if (!enabled || !player) return
+    const minFrameMs = isAndroid() ? 15.5 : 0
     let frame = 0
     let previous = performance.now()
     const started = previous
     const tick = (now: number) => {
-      player.setCurrentTime((playing ? currentPosition(now) : pausedPosition) - offsetMs)
-      player.update(Math.min(50, now - previous))
+      const elapsed = now - previous
+      if (playing && minFrameMs > 0 && elapsed < minFrameMs) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      const nextTime = (playing ? currentPosition(now) : pausedPosition) - offsetMs
+      stableTimeRef.current = nextTime
+      player.setCurrentTime(nextTime)
+      player.update(Math.min(50, elapsed))
       previous = now
       // Let initial/seek/resize layout settle even when entering a paused song.
       if (playing || now - started < 1000) frame = requestAnimationFrame(tick)
@@ -143,7 +153,7 @@ export default function LyricRenderer({
           lyricPlayer={ManualLyricPlayer}
           disabled
           playing={enabled && playing}
-          currentTime={progress.positionMs - offsetMs}
+          currentTime={stableTimeRef.current}
           onLyricLineClick={(event) => {
             const manualPlayer = renderer?.lyricPlayer as ManualLyricPlayer | undefined
             manualPlayer?.releaseManualScroll?.()
