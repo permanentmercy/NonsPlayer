@@ -283,6 +283,7 @@ test('offset saves keep AMLL lines and its player intact while updating paused a
     assert.equal(counts.requests, baseline.requests)
     assert.equal(counts.parses, baseline.parses)
     progress.status = 'playing'
+    player.status = 'playing'
     await render()
     await flushFrames()
     assert.equal(core.time, 5400, 'the interpolated clock also applies the offset')

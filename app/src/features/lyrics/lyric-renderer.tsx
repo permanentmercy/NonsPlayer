@@ -8,7 +8,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { useMotionPolicy, useSurfaceActive } from '@/motion'
 import { useSongActions } from '@/components/music/song-actions'
 import { isAndroid } from '@/lib/platform'
-import { currentPosition, nativeCall, useProgress } from '@/lib/player'
+import { currentPosition, nativeCall, usePlayer, useProgress } from '@/lib/player'
 import { useFontSettings } from '@/features/settings/appearance/use-font-settings'
 import { lyricLineText, lyricsText } from './lyric-copy'
 import { ManualLyricPlayer } from './manual-lyric-player'
@@ -59,16 +59,17 @@ export default function LyricRenderer({
   const surfaceActive = useSurfaceActive()
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   const enabled = visible && active && surfaceActive
-  const progress = useProgress(enabled)
+  const { status } = usePlayer('status')
+  const playing = status === 'playing'
+  const pausedProgress = useProgress(enabled && !playing)
   const [renderer, setRenderer] = useState<LyricPlayerRef | null>(null)
   const retainRenderer = useCallback((value: LyricPlayerRef | null) => setRenderer(value), [])
   const [layoutVersion, setLayoutVersion] = useState(0)
   const { mode } = useMotionPolicy()
   const reduced = mode === 'off'
-  const playing = progress.status === 'playing'
-  const pausedPosition = playing ? 0 : progress.positionMs
-  const stableTimeRef = useRef(progress.positionMs - offsetMs)
-  if (!playing) stableTimeRef.current = progress.positionMs - offsetMs
+  const pausedPosition = playing ? 0 : pausedProgress.positionMs
+  const stableTimeRef = useRef(pausedProgress.positionMs - offsetMs)
+  if (!playing) stableTimeRef.current = pausedProgress.positionMs - offsetMs
   const lastFont = useRef<string | undefined>(undefined)
   const fontSignature = `${lyricFont}:${fontWeight}:${fontScale}`
   useEffect(() => {

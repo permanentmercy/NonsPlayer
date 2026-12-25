@@ -69,6 +69,7 @@ export function AlbumBackground({
   const renderer = useRef<BackgroundRender<BaseRenderer> | null>(null)
   const target = useRef<CoverTarget | null | undefined>(undefined)
   const applied = useRef<CoverTarget | null | undefined>(undefined)
+  const bakedCache = useRef<{ src: string; dataUrl: string } | undefined>(undefined)
   const importing = useRef(false)
   const albumToken = useRef(0)
   const layerId = useRef(0)
@@ -196,10 +197,16 @@ export function AlbumBackground({
       setReady(false)
     }
   }, [available, hasTarget, rendererAttempt, backgroundRenderer, syncAlbum])
+  const getBakedPreview = useCallback((src: string, image: HTMLImageElement) => {
+    if (bakedCache.current?.src === src) return bakedCache.current.dataUrl
+    const dataUrl = renderBlurredPreview(image)
+    if (dataUrl) bakedCache.current = { src, dataUrl }
+    return dataUrl
+  }, [])
   const loadAlbum = (src: string, image: HTMLImageElement) => {
     target.current = { src, image }
     setHasTarget(true)
-    const baked = prerenderedBlur ? renderBlurredPreview(image) : undefined
+    const baked = prerenderedBlur ? getBakedPreview(src, image) : undefined
     const displaySrc = baked ?? src
     const isPrerendered = !!baked
     setLayers((previous) => {
@@ -215,7 +222,7 @@ export function AlbumBackground({
   useEffect(() => {
     const current = target.current
     if (!current || !available) return
-    const baked = prerenderedBlur ? renderBlurredPreview(current.image) : undefined
+    const baked = prerenderedBlur ? getBakedPreview(current.src, current.image) : undefined
     const displaySrc = baked ?? current.src
     const isPrerendered = !!baked
     setLayers((previous) => {
@@ -223,7 +230,7 @@ export function AlbumBackground({
       if (last?.src === displaySrc && !!last?.prerendered === isPrerendered) return previous
       return [{ id: ++layerId.current, src: displaySrc, prerendered: isPrerendered }]
     })
-  }, [prerenderedBlur, available])
+  }, [prerenderedBlur, available, getBakedPreview])
   useEffect(() => {
     const background = renderer.current
     if (!background) return
