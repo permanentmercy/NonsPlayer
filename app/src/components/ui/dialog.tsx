@@ -7,41 +7,51 @@ import { isAndroid } from '@/lib/platform'
 import { OVERLAY_PRIORITY, useOverlayLayer } from '@/motion'
 import { XIcon } from 'lucide-react'
 
-function Dialog({ open, defaultOpen, onOpenChange, ...props }: DialogPrimitive.Root.Props) {
-  const id = React.useId()
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(Boolean(defaultOpen))
-  const controlled = open !== undefined
-  const active = isAndroid() && (controlled ? open : uncontrolledOpen)
+function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
+  actionsRef,
+  ...props
+}: DialogPrimitive.Root.Props) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
+  const isOpen = open ?? uncontrolledOpen
+  const overlayId = React.useId()
+  const internalActionsRef = React.useRef<DialogPrimitive.Root.Actions | null>(null)
+  const mergedActionsRef = React.useMemo<React.RefObject<DialogPrimitive.Root.Actions | null>>(
+    () => ({
+      get current() {
+        return internalActionsRef.current
+      },
+      set current(value) {
+        internalActionsRef.current = value
+        if (actionsRef) actionsRef.current = value
+      }
+    }),
+    [actionsRef]
+  )
   const handleOpenChange = React.useCallback(
-    (next: boolean, eventDetails: DialogPrimitive.Root.ChangeEventDetails) => {
-      if (!controlled) setUncontrolledOpen(next)
-      onOpenChange?.(next, eventDetails)
+    (nextOpen: boolean, eventDetails: DialogPrimitive.Root.ChangeEventDetails) => {
+      onOpenChange?.(nextOpen, eventDetails)
+      if (eventDetails.isCanceled) return
+      if (open === undefined) setUncontrolledOpen(nextOpen)
     },
-    [controlled, onOpenChange]
+    [onOpenChange, open]
   )
   useOverlayLayer({
-    id: `dialog:${id}`,
-    active,
+    id: `dialog-${overlayId}`,
+    active: isAndroid() && isOpen,
     priority: OVERLAY_PRIORITY.dialog,
-    onDismiss: () => {
-      if (!controlled) setUncontrolledOpen(false)
-      onOpenChange?.(false, {
-        reason: 'escape-key',
-        event: new KeyboardEvent('keydown', { key: 'Escape' }),
-        cancel() {},
-        allowPropagation() {},
-        isCanceled: false,
-        isPropagationAllowed: false,
-        trigger: undefined
-      } as unknown as DialogPrimitive.Root.ChangeEventDetails)
-    }
+    onDismiss: () => internalActionsRef.current?.close()
   })
   return (
     <DialogPrimitive.Root
       data-slot="dialog"
-      open={controlled ? open : uncontrolledOpen}
-      onOpenChange={handleOpenChange}
       {...props}
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={handleOpenChange}
+      actionsRef={mergedActionsRef}
     />
   )
 }

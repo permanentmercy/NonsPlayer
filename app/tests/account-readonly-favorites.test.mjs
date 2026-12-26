@@ -206,8 +206,8 @@ async function readonlyFavoritesScenario(scenario = 'complete') {
     }
     assert.equal(snapshot.likesReady, true)
     assert.deepEqual([...snapshot.likedIds].sort(), ['OtherMID', 'SongMID'])
-    assert.equal(document.querySelector('button').getAttribute('aria-pressed'), 'true')
-    assert.equal(document.querySelector('button').disabled, true)
+    assert.equal(snapshot.favoriteStatus('SongMID'), 'liked')
+    assert.equal(document.querySelector('button'), null)
     await act(async () => snapshot.toggleLike('SongMID'))
     assert.equal(writes, 0)
     const count = queried.length
@@ -224,7 +224,7 @@ async function readonlyFavoritesScenario(scenario = 'complete') {
   })
 }
 
-test('readonly favorites load all pages, display the current red heart, forbid writes and survive equivalent source refreshes', () =>
+test('readonly favorites load all pages, hide the unsupported favorite action, forbid writes and survive equivalent source refreshes', () =>
   readonlyFavoritesScenario())
 test('a failed preview does not prevent reading the explicit liked playlist', () =>
   readonlyFavoritesScenario('preview-failure'))
@@ -360,6 +360,6 @@ test('page source selection preserves every platform account and routes favorite
     assert.deepEqual(reads.sort(), ['netease', 'qqmusic'])
     await act(async () => accounts.getAccount('netease').setProfile(null))
     assert.equal(accounts.getAccount('qqmusic').profile.reference.source, 'qqmusic')
-    assert.equal(document.querySelector('button').disabled, true)
+    assert.equal(document.querySelector('button'), null)
   })
 })

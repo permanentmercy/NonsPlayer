@@ -124,16 +124,12 @@ test('playback heart toggles the currently playing song and reflects shared acco
   assert.equal(app.render().props['aria-label'], '取消收藏当前歌曲')
 })
 
-test('playback heart is disabled for unavailable likes and local songs', () => {
-  for (const options of [
-    { desktop: false },
-    { loggedIn: false },
-    { ready: false },
-    { pending: true },
-    { source: { kind: 'local', neteaseId: null } }
-  ]) {
+test('playback heart disables pending likes and hides unavailable actions', () => {
+  for (const options of [{ desktop: false }, { ready: false }, { pending: true }]) {
     assert.equal(harness(options).render().props.disabled, true)
   }
+  assert.equal(harness({ loggedIn: false }).render(), undefined)
+  assert.equal(harness({ source: { kind: 'local' } }).render(), undefined)
   assert.equal(harness({ pending: true }).render().props['aria-busy'], true)
 })
 
@@ -186,9 +182,6 @@ test('persistent player puts more and collect before the shared favorite without
   assert.deepEqual(app.calls, ['7'])
   app.account.likedIds.add('7')
   assert.equal(app.render().props['aria-pressed'], true)
-  assert.equal(harness({ bar: 'persistent', loggedIn: false }).render().props.disabled, true)
-  assert.equal(
-    harness({ bar: 'persistent', source: { kind: 'local' } }).render().props.disabled,
-    true
-  )
+  assert.equal(harness({ bar: 'persistent', loggedIn: false }).render(), undefined)
+  assert.equal(harness({ bar: 'persistent', source: { kind: 'local' } }).render(), undefined)
 })

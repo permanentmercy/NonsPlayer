@@ -40,14 +40,6 @@ const backgroundRendererLabels: Record<BackgroundRendererKind, string> = {
   titanium: 'Titanium'
 }
 
-const backgroundRendererLabels: Record<BackgroundRendererKind, string> = {
-  blur: 'Blur',
-  'mesh-gradient': 'Mesh Gradient',
-  pixi: 'Pixi',
-  isolation: 'Isolation',
-  titanium: 'Titanium'
-}
-
 export function LyricsPage() {
   const android = isAndroid()
   const SliderControl = android ? MobileNumberSlider : NumberSlider
@@ -185,45 +177,6 @@ export function LyricsPage() {
             defaultValue={defaultLyricsOffsetMs}
             showReset
             onValueChange={setLyricsOffsetMs}
-          />
-        </SettingsCard>
-        <SettingsCard
-          searchId="lyrics-background-renderer"
-          title="渲染器"
-          description="歌词页专辑背景的渲染方式。"
-        >
-          <Select
-            items={backgroundRendererValues.map((value) => ({
-              value,
-              label: backgroundRendererLabels[value]
-            }))}
-            value={backgroundRenderer}
-            onValueChange={(value) => {
-              if ((backgroundRendererValues as readonly string[]).includes(value ?? ''))
-                setBackgroundRenderer(value as BackgroundRendererKind)
-            }}
-          >
-            <SelectTrigger aria-label="渲染器" className="min-w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {backgroundRendererValues.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {backgroundRendererLabels[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsCard>
-        <SettingsCard
-          searchId="lyrics-background-static"
-          title="静态模式"
-          description="背景换图后保持静止，不随流速流动。"
-        >
-          <Switch
-            aria-label="静态模式"
-            checked={staticBackground}
-            onCheckedChange={setStaticBackground}
           />
         </SettingsCard>
         <SettingsCard

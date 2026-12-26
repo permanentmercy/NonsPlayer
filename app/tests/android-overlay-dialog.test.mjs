@@ -224,6 +224,8 @@ function songSheetHarness(android = true) {
       run.reset()
       overlays.length = 0
       invoke(exports.MobileSongMenuSheet({ track }))
+      const body = rootProps.children.at(-1)
+      if (body) invoke(body)
       return { overlay: overlays.at(-1), rootProps }
     }
   }
@@ -285,17 +287,16 @@ test('desktop shared Dialog does not register a back-button overlay layer', () =
 test('Android song menu sheet registers a sheet layer while open and closes on back', () => {
   const app = songSheetHarness(true)
   const closed = app.render()
-  assert.equal(closed.overlay.active, false)
-  assert.equal(closed.overlay.priority, 40)
-  assert.match(closed.overlay.id, /^song-menu-sheet-/)
+  assert.equal(closed.overlay, undefined)
 
   closed.rootProps.onOpenChange(true)
   const opened = app.render()
   assert.equal(opened.overlay.active, true)
 
+  assert.equal(opened.overlay.priority, 40)
   opened.overlay.onDismiss()
   const afterBack = app.render()
-  assert.equal(afterBack.overlay.active, false)
+  assert.equal(afterBack.overlay, undefined)
 })
 
 test('desktop song menu sheet does not register a back-button overlay layer', () => {

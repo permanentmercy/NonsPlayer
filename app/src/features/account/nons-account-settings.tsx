@@ -1,7 +1,6 @@
 import { ActivityCalendar, type Activity } from 'react-activity-calendar'
-import { Loader2, Pencil, Play, RefreshCw, Search, Unlink, Upload, UserRound } from 'lucide-react'
+import { Loader2, Pencil, RefreshCw, Search, Unlink, Upload, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ActionButton } from '@/components/music/action-button'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

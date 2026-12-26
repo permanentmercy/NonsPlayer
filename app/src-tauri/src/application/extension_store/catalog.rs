@@ -265,8 +265,8 @@ pub(super) fn release_url(raw: &str, _redirected: bool) -> AppResult<Url> {
     secure_url(raw)
 }
 
-pub(super) #[cfg(test)]
-fn native_version(lock: &str) -> AppResult<&str> {
+#[cfg(test)]
+pub(super) fn native_version(lock: &str) -> AppResult<&str> {
     lock.split("[[package]]")
         .find_map(|package| {
             let mut lines = package
