@@ -15,7 +15,7 @@ export function QueueControls({
   onError: (error: unknown) => void
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="queue-controls flex shrink-0 items-center gap-1">
       <ActionButton
         variant="ghost"
         size="sm"

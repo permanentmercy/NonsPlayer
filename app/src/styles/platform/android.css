@@ -585,7 +585,7 @@
 :root[data-platform='android'] .queue-page-tools {
   display: contents;
 }
-:root[data-platform='android'] .queue-page-tools > div {
+:root[data-platform='android'] .queue-page-tools > .queue-controls {
   grid-row: 1;
   grid-column: 2;
 }
@@ -1424,7 +1424,7 @@
   grid-column: 2;
   min-height: 40px;
 }
-:root[data-platform='android'][data-orientation='landscape'] .queue-page-tools > div {
+:root[data-platform='android'][data-orientation='landscape'] .queue-page-tools > .queue-controls {
   grid-row: 1;
   grid-column: 3;
 }
