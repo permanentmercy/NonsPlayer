@@ -4,7 +4,7 @@ use std::{sync::Mutex, time::Duration};
 use tauri::{Manager, Monitor, PhysicalPosition, Window};
 
 const WINDOW_STATE_KEY: &str = "mainWindowSize";
-const SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
+const SAVE_DEBOUNCE: Duration = Duration::from_millis(180);
 const DEFAULT_WIDTH: f64 = 1200.0;
 const DEFAULT_HEIGHT: f64 = 720.0;
 /// Windows moves minimized windows to (-32000, -32000); guard against sentinel coordinates.
@@ -345,7 +345,30 @@ impl WindowState {
     }
 }
 
-fn capture(window: &Window, immediate: bool) {
+// Windows dispatches move/resize before the maximized flag settles. Sample only
+// after the burst, otherwise the maximized rectangle replaces the normal one.
+pub(crate) fn on_geometry_changed(window: &Window) {
+    let Some(state) = window.try_state::<Mutex<WindowState>>() else {
+        return;
+    };
+    let Ok(mut state) = state.lock() else {
+        crate::infrastructure::diagnostics::warn("window.state.schedule", "主窗口状态锁不可用");
+        return;
+    };
+    if let Some(task) = state.pending.take() {
+        task.abort();
+    }
+    let window = window.clone();
+    state.pending = Some(tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SAVE_DEBOUNCE).await;
+        let target = window.clone();
+        if let Err(error) = window.run_on_main_thread(move || flush(&target)) {
+            crate::infrastructure::diagnostics::warn("window.state.schedule", error);
+        }
+    }));
+}
+
+pub(crate) fn flush(window: &Window) {
     let Some(state) = window.try_state::<Mutex<WindowState>>() else {
         return;
     };
@@ -356,35 +379,13 @@ fn capture(window: &Window, immediate: bool) {
         crate::infrastructure::diagnostics::warn("window.state.lock", "主窗口状态锁不可用");
         return;
     };
-    let next = sample_window_bounds(window, state.bounds).or(state.bounds);
-    if !immediate && next == state.bounds {
-        return;
-    }
-    state.bounds = next;
     if let Some(task) = state.pending.take() {
         task.abort();
     }
-    if immediate {
-        state.persist(&backend.store);
-    } else {
-        let app = window.app_handle().clone();
-        state.pending = Some(tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(SAVE_DEBOUNCE).await;
-            let state = app.state::<Mutex<WindowState>>();
-            match state.lock() {
-                Ok(mut state) => state.persist(&app.state::<Backend>().store),
-                Err(error) => crate::infrastructure::diagnostics::warn("window.state.lock", error),
-            };
-        }));
+    if let Some(bounds) = sample_window_bounds(window, state.bounds) {
+        state.bounds = Some(bounds);
     }
-}
-
-pub(crate) fn on_geometry_changed(window: &Window) {
-    capture(window, false);
-}
-
-pub(crate) fn flush(window: &Window) {
-    capture(window, true);
+    state.persist(&backend.store);
 }
 
 #[cfg(test)]
