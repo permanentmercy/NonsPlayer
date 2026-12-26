@@ -1435,7 +1435,7 @@ mod tests {
         assert!(read_package(&old)
             .err()
             .unwrap()
-            .contains("适配器必须声明作者"));
+            .contains("适配器契约版本不兼容"));
         installer.startup().await;
         assert_eq!(
             installer.installed_versions().unwrap(),
