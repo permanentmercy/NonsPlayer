@@ -297,6 +297,15 @@ pub(crate) fn create_main_window(app: &tauri::App, store: &crate::storage::Store
         );
         plan.apply(&mut config);
     }
+    // Tao normally shows the restored rectangle before maximizing it. Keep the
+    // normal placement for Restore, but give Windows the very first show command.
+    #[cfg(windows)]
+    let show_maximized = config.visible && config.maximized;
+    #[cfg(windows)]
+    if show_maximized {
+        config.visible = false;
+        config.maximized = false;
+    }
     let builder =
         tauri::WebviewWindowBuilder::from_config(app, &config).map_err(|e| e.to_string())?;
     #[cfg(windows)]
@@ -311,7 +320,22 @@ pub(crate) fn create_main_window(app: &tauri::App, store: &crate::storage::Store
     } else {
         builder
     };
-    builder.build().map_err(|e| e.to_string())?;
+    let _main = builder.build().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    if show_maximized {
+        use windows::Win32::{
+            Foundation::HWND,
+            UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMAXIMIZED},
+        };
+        let handle = _main.hwnd().map_err(|e| e.to_string())?;
+        // SAFETY: setup owns the freshly created HWND and runs on its UI thread.
+        // ShowWindow returns the previous visibility, not a success flag.
+        unsafe {
+            let _ = ShowWindow(HWND(handle.0), SW_SHOWMAXIMIZED);
+        }
+        // Synchronize Tao's visibility flag for subsequent tray and focus actions.
+        _main.show().map_err(|e| e.to_string())?;
+    }
     app.manage(Mutex::new(WindowState {
         bounds: saved,
         persisted: saved,

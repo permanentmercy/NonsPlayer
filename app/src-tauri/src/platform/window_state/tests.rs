@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn monitor(x: i32, y: i32, width: u32, height: u32, scale_factor: f64) -> MonitorWorkArea {
