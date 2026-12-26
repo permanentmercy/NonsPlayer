@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { ChevronRight, Download } from 'lucide-react'
+import { ChevronRight, Download, Mic } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NonsAccountCard } from '@/features/account/nons-account-card'
 import { useDownloads } from '@/features/downloads/download-provider'
@@ -7,10 +7,13 @@ import { settingsSections } from './settings-sections'
 import { isAndroid } from '@/lib/platform'
 
 export const SettingsHome = memo(function SettingsHome({
-  onSelect
+  onSelect,
+  onRecognize
 }: {
   onSelect: (query?: string) => void
+  onRecognize?: () => void
 }) {
+  const android = isAndroid()
   const downloads = useDownloads()
   const activeDownloads = downloads.tasks.filter(
     (task) => task.state === 'waiting' || task.state === 'running'
@@ -41,16 +44,29 @@ export const SettingsHome = memo(function SettingsHome({
               .filter(
                 (item) =>
                   item.id !== 'nons-account' &&
-                  item.id !== 'about' &&
                   item.id !== 'download-manager' &&
-                  !(isAndroid() && ['shortcuts', 'network-services'].includes(item.id))
+                  (android || item.id !== 'about') &&
+                  !(android && ['shortcuts', 'network-services'].includes(item.id))
               )
               .map(card)}
           </nav>
         </section>
       </div>
-      <nav aria-label="关于与下载" className="settings-home-footer">
-        {card(settingsSections.find((item) => item.id === 'about')!)}
+      <nav aria-label={android ? '听歌识曲与下载' : '关于与下载'} className="settings-home-footer">
+        {android ? (
+          <Button
+            key="recognize"
+            variant="secondary"
+            className="mobile-settings-category"
+            onClick={() => onRecognize?.()}
+          >
+            <Mic aria-hidden="true" />
+            <span className="flex-1 text-left">听歌识曲</span>
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        ) : (
+          card(settingsSections.find((item) => item.id === 'about')!)
+        )}
         <Button
           key="download-manager"
           variant="secondary"

@@ -37,7 +37,7 @@ export const maxLyricsFontScale = 1.6
 export const defaultLyricsFontScale = 1
 export const minLyricsFontWeight = 100
 export const maxLyricsFontWeight = 900
-export const defaultLyricsFontWeight = 400
+export const defaultLyricsFontWeight = 700
 export const defaultDesktopLyricsSungColor = '#87afff'
 const colorPattern = /^#[0-9a-f]{6}$/i
 const listeners = new Set<() => void>()
@@ -197,9 +197,7 @@ async function initializeNativeLyricsOffset() {
   }
 }
 
-export const nativeLyricsOffsetReady = runsInNativeOffset
-  ? initializeNativeLyricsOffset()
-  : Promise.resolve()
+if (runsInNativeOffset) void initializeNativeLyricsOffset()
 
 // Settings are stored per origin, so another window's change arrives as a storage event.
 function reloadFromStorage() {

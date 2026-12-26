@@ -108,6 +108,20 @@ async function harness(android, orientation = 'portrait') {
         React.createElement('button', { type: 'button', ...props }, children)
     },
     '@/components/music/cover': { Cover: 'cover' },
+    '@/components/music/track-cover-button': {
+      TrackCoverButton: ({ track, disabled, onClick, className, playClassName }) =>
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            className,
+            disabled,
+            'aria-label': `播放 ${track.title}`,
+            onClick
+          },
+          React.createElement('span', { className: playClassName })
+        )
+    },
     '@/components/music/playing-indicator': { PlayingIndicator: 'playing-indicator' },
     '@/features/music/references': {
       favoriteId: () => undefined,

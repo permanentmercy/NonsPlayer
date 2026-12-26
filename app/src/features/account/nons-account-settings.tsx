@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { reportCaughtError } from '@/lib/diagnostics'
 import { AggregateCover } from '@/features/aggregate/aggregate-cover'
+import { LibraryCoverCard } from '@/components/music/library-cover-card'
 import {
   useAggregateLibrary,
   aggregateCollection,
@@ -126,30 +127,17 @@ function SyncedPlaylistCard({
   onPlay: () => void
 }) {
   return (
-    <article className="library-cover-card">
-      <div className="library-cover-art">
-        <button
-          className="library-cover-open"
-          onClick={onOpen}
-          aria-label={`打开 ${playlist.name}`}
-        >
-          <AggregateCover playlist={playlist} />
-        </button>
-        <ActionButton
-          size="icon-lg"
-          className="library-cover-play"
-          aria-label={`播放 ${playlist.name}`}
-          title="播放整个聚合歌单"
-          onClick={onPlay}
-        >
-          <Play aria-hidden="true" />
-        </ActionButton>
-      </div>
-      <button className="library-cover-title playlist-title" onClick={onOpen} title={playlist.name}>
-        {playlist.name}
-      </button>
-      <p className="library-cover-subtitle">聚合歌单 · {playlist.trackCount} 首</p>
-    </article>
+    <LibraryCoverCard
+      cover={<AggregateCover playlist={playlist} />}
+      title={playlist.name}
+      openLabel={`打开 ${playlist.name}`}
+      onOpen={onOpen}
+      onPlay={onPlay}
+      playLabel={`播放 ${playlist.name}`}
+      playTitle="播放整个聚合歌单"
+      titleClassName="playlist-title"
+      subtitle={<p className="library-cover-subtitle">聚合歌单 · {playlist.trackCount} 首</p>}
+    />
   )
 }
 

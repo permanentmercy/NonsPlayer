@@ -212,7 +212,11 @@ export function AlbumBackground({
     setLayers((previous) => {
       const last = previous[previous.length - 1]
       if (last?.src === displaySrc && !!last?.prerendered === isPrerendered) return previous
-      const layer: PreviewLayer = { id: ++layerId.current, src: displaySrc, prerendered: isPrerendered }
+      const layer: PreviewLayer = {
+        id: ++layerId.current,
+        src: displaySrc,
+        prerendered: isPrerendered
+      }
       return reduced ? [layer] : [...previous.slice(-1), layer]
     })
     if (renderer.current) syncAlbum()

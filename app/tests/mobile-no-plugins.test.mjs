@@ -159,9 +159,10 @@ async function renderWelcomePage() {
   await React.act(async () => {
     root.render(React.createElement(exports.WelcomePage, { onComplete: () => {} }))
   })
-  const steps = [...env.document.querySelectorAll('nav[aria-label="欢迎页步骤"] button')].map(
-    (button) => button.getAttribute('aria-label')
-  )
+  const steps = () =>
+    [...env.document.querySelectorAll('nav[aria-label="欢迎页步骤"] button')].map((button) =>
+      button.getAttribute('aria-label')
+    )
   return {
     steps,
     storeKinds,
@@ -175,8 +176,6 @@ async function renderWelcomePage() {
 test('android welcome wizard has no plugins step', async () => {
   const view = await renderWelcomePage()
   try {
-    assert.equal(view.steps.length, 4)
-    assert.ok(!view.steps.some((label) => label.includes('插件')))
     const button = (text) =>
       [...document.querySelectorAll('button')].find(
         (element) => element.textContent.trim() === text
@@ -184,6 +183,9 @@ test('android welcome wizard has no plugins step', async () => {
     const title = () => document.getElementById('welcome-step-title').textContent
     await React.act(async () => button('开始设置').click())
     assert.equal(title(), '隐私协议')
+    const steps = view.steps()
+    assert.equal(steps.length, 4)
+    assert.ok(!steps.some((label) => label.includes('插件')))
     await React.act(async () => document.querySelector('[data-privacy-accept]').click())
     await React.act(async () => button('下一步').click())
     assert.equal(title(), '安装你的音乐适配器')

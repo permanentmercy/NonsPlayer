@@ -40,6 +40,7 @@ pub(crate) struct Backend {
     pub(crate) song_cache: Arc<crate::playback::song_cache::SongCache>,
     pub(crate) mv_proxy: crate::mv::MvProxy,
     pub(crate) saved_mvs: Arc<crate::mv::SavedMvs>,
+    pub(crate) recognition: Arc<crate::recognition::RecognitionService>,
 }
 
 const EXTENSION_PROXY_KEY: &str = "extensionProxyUrlV1";
@@ -1242,6 +1243,7 @@ pub fn run() {
                 song_cache,
                 mv_proxy,
                 saved_mvs,
+                recognition: Arc::new(crate::recognition::RecognitionService::new()),
             });
             nons_account::setup(app)?;
             #[cfg(desktop)]
@@ -1393,7 +1395,6 @@ pub fn run() {
             plugins::plugin_host_call,
             plugins::plugin_ready,
             plugins::plugin_fault,
-            crate::downloads::downloads_add,
             crate::downloads::downloads_add_many,
             crate::downloads::downloads_list,
             crate::downloads::downloads_cancel,
@@ -1432,6 +1433,9 @@ pub fn run() {
             music_queue_track,
             music_queue_tracks,
             music_stored_tracks,
+            crate::recognition::recognize_supported,
+            crate::recognition::recognize_start,
+            crate::recognition::recognize_cancel,
             music_account,
             music_connection,
             music_accounts,
@@ -1523,7 +1527,6 @@ pub fn run() {
             crate::lyrics::correction::preview_local_ttml,
             crate::lyrics::correction::set_lyric_correction,
             crate::lyrics::correction::set_lyric_offset,
-            crate::mv::local_mv,
             crate::mv::track_mv,
             crate::mv::search_track_mvs,
             crate::mv::bind_mv,
@@ -1532,8 +1535,6 @@ pub fn run() {
             crate::mv::set_mv_offset,
             crate::mv::pick_local_mv,
             crate::mv::link_local_mv,
-            crate::mv::unlink_local_mv,
-            crate::mv::set_local_mv_offset,
             crate::mv::saved::mv_save_settings,
             crate::mv::saved::set_mv_save_enabled,
             crate::mv::saved::open_mv_directory,

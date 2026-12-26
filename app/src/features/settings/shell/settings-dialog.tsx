@@ -42,9 +42,11 @@ import { DrawerSurface, useMotionPolicy } from '@/motion'
 export function SettingsDialog({
   onOpenPage,
   trigger,
+  onOpenRecognition,
   openEnabled = true
 }: {
   onOpenPage?: (section?: string) => void
+  onOpenRecognition?: () => void
   trigger?: ReactElement
   /** Disable edge-swipe open requests (Android player mode or a non-primary page). */
   openEnabled?: boolean
@@ -217,6 +219,10 @@ export function SettingsDialog({
             onSelect={(query) => {
               setOpen(false)
               onOpenPage(query)
+            }}
+            onRecognize={() => {
+              setOpen(false)
+              onOpenRecognition?.()
             }}
           />
         </DrawerSurface>

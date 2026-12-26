@@ -5,7 +5,6 @@ import { useMusicSources } from '@/features/music/use-music-sources'
 import { PluginSongMenuItems } from '@/plugins/song-menu'
 import { AggregatePlaylistPicker } from '@/features/aggregate/aggregate-playlist-picker'
 import { ContextMenu } from '@base-ui/react/context-menu'
-import { Menu } from '@base-ui/react/menu'
 import {
   ChevronRight,
   Copy,
@@ -259,11 +258,7 @@ export function SongActionsProvider({
   )
 }
 
-/** Both menu families expose the same parts, so the item list stays in one place. */
-type MenuPart = typeof ContextMenu | typeof Menu
-
 function SongMenuItems({
-  part: Part,
   track,
   onPlay,
   busy = false,
@@ -273,7 +268,6 @@ function SongMenuItems({
   removeFromSourceLabel = '从原歌单删除',
   onLocate
 }: {
-  part: MenuPart
   track: Track
   onPlay: () => void
   busy?: boolean
@@ -283,6 +277,7 @@ function SongMenuItems({
   removeFromSourceLabel?: string
   onLocate?: () => void
 }) {
+  const Part = ContextMenu
   const actions = useSongActions()
   const downloads = useDownloads()
   const {
@@ -506,7 +501,6 @@ export function SongContextMenu({
         <ContextMenu.Positioner className="z-[70]" sideOffset={4}>
           <ContextMenu.Popup className="song-context-menu" aria-label={`${track.title} 的歌曲菜单`}>
             <SongMenuItems
-              part={ContextMenu}
               track={track}
               onPlay={onPlay}
               busy={busy}
@@ -520,64 +514,5 @@ export function SongContextMenu({
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
     </ContextMenu.Root>
-  )
-}
-
-/**
- * The same song menu behind an explicit button. Touch screens cannot rely on a long
- * press alone, and a queue page with no append column needs a visible way in.
- */
-export function SongMenuButton({
-  track,
-  onPlay,
-  busy = false,
-  onRemove,
-  removeLabel = '从列表删除',
-  onRemoveFromSource,
-  removeFromSourceLabel,
-  onLocate
-}: {
-  track: Track
-  onPlay: () => void
-  busy?: boolean
-  onRemove?: () => void | Promise<unknown>
-  removeLabel?: string
-  onRemoveFromSource?: () => void | Promise<unknown>
-  removeFromSourceLabel?: string
-  onLocate?: () => void
-}) {
-  return (
-    <Menu.Root>
-      <Menu.Trigger
-        render={
-          <ActionButton
-            variant="ghost"
-            size="icon-sm"
-            className="track-menu-button"
-            aria-label={`${track.title} 的操作菜单`}
-            disabled={busy}
-          />
-        }
-      >
-        <Ellipsis aria-hidden="true" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className="z-[70]" sideOffset={4} align="end">
-          <Menu.Popup className="song-context-menu" aria-label={`${track.title} 的歌曲菜单`}>
-            <SongMenuItems
-              part={Menu}
-              track={track}
-              onPlay={onPlay}
-              busy={busy}
-              onRemove={onRemove}
-              removeLabel={removeLabel}
-              onRemoveFromSource={onRemoveFromSource}
-              removeFromSourceLabel={removeFromSourceLabel}
-              onLocate={onLocate}
-            />
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
   )
 }

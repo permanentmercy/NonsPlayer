@@ -4457,7 +4457,7 @@ dependencies = [
 
 [[package]]
 name = "nons"
-version = "1.13.0"
+version = "1.15.0"
 dependencies = [
  "aes",
  "amll-lyric",
@@ -4468,6 +4468,7 @@ dependencies = [
  "cipher",
  "clipboard-rs",
  "clipboard-win",
+ "coreaudio-rs",
  "cpal",
  "crossbeam-queue",
  "cue_lib",
@@ -4489,6 +4490,7 @@ dependencies = [
  "jsonschema",
  "jxl-oxide",
  "keyring",
+ "libloading 0.8.9",
  "lofty",
  "log 0.4.34",
  "mime_guess",
@@ -4499,6 +4501,10 @@ dependencies = [
  "nons-music-adapter-sdk",
  "notify",
  "notify-rust",
+ "objc2",
+ "objc2-core-audio",
+ "objc2-core-foundation",
+ "objc2-foundation",
  "percent-encoding",
  "quick-xml 0.39.4",
  "rayon",

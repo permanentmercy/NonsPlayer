@@ -6,9 +6,10 @@ import {
 import { CollectionContextMenu } from '@/features/library/collection/collection-actions'
 import { PlaylistMenu } from '@/features/library/playlist/playlist-menu'
 import { Play } from 'lucide-react'
-import { ActionButton } from '@/components/music/action-button'
 import { Cover } from '@/components/music/cover'
+import { LibraryCoverCard } from '@/components/music/library-cover-card'
 import type { MusicCollection } from '@/features/workspace/music-navigation'
+import { isAndroid } from '@/lib/platform'
 
 export function formatPlayCount(value: number) {
   if (value >= 100_000_000) return `${+(value / 100_000_000).toFixed(1)}亿`
@@ -37,49 +38,39 @@ export function PlaylistCard({
     <CollectionContextMenu
       item={item}
       busy={busy}
-      render={<article className="library-cover-card" />}
-    >
-      <div className="library-cover-art">
-        <button
-          className="library-cover-open"
-          onClick={() => onOpen(item)}
-          aria-label={`打开 ${item.name}`}
-        >
-          {replacement ? (
-            <AggregateCover playlist={replacement} />
-          ) : (
-            <Cover cover={item.cover} className="aspect-square w-full" />
-          )}
-        </button>
-        {showPlayCount && item.playCount != null && (
-          <span className="playlist-play-count" aria-label={`${item.playCount} 次播放`}>
-            <Play aria-hidden="true" />
-            {formatPlayCount(item.playCount)}
-          </span>
-        )}
-        <ActionButton
-          size="icon-lg"
-          className="library-cover-play"
-          disabled={busy}
-          aria-label={`播放 ${item.name}`}
-          title={replacement ? '播放整个聚合歌单' : '播放歌单（最多 1000 首）'}
-          onClick={() => onPlay(item)}
-        >
-          <Play aria-hidden="true" />
-        </ActionButton>
-      </div>
-      <div className="library-cover-heading">
-        <button
-          className="library-cover-title playlist-title"
-          onClick={() => onOpen(item)}
+      render={
+        <LibraryCoverCard
+          cover={
+            replacement ? (
+              <AggregateCover playlist={replacement} />
+            ) : (
+              <Cover cover={item.cover} className="aspect-square w-full" />
+            )
+          }
           title={item.name}
-        >
-          {item.name}
-        </button>
-        {!item.localId && item.playlistType !== 'aggregate' && (
-          <PlaylistMenu collection={item} busy={busy} compact />
-        )}
-      </div>
+          openLabel={`打开 ${item.name}`}
+          onOpen={() => onOpen(item)}
+          busy={busy}
+          onPlay={() => onPlay(item)}
+          playLabel={`播放 ${item.name}`}
+          playTitle={replacement ? '播放整个聚合歌单' : '播放歌单（最多 1000 首）'}
+          titleClassName="playlist-title"
+          media={
+            showPlayCount && item.playCount != null ? (
+              <span className="playlist-play-count" aria-label={`${item.playCount} 次播放`}>
+                <Play aria-hidden="true" />
+                {formatPlayCount(item.playCount)}
+              </span>
+            ) : undefined
+          }
+          menu={
+            isAndroid() && !item.localId && item.playlistType !== 'aggregate' ? (
+              <PlaylistMenu collection={item} busy={busy} compact />
+            ) : undefined
+          }
+        />
+      }
+    >
       {item.subtitle && (
         <p className="library-cover-subtitle" title={item.subtitle}>
           {item.kind === 'playlist' ? 'by ' : ''}

@@ -64,6 +64,7 @@ function harness() {
     '@/lib/platform': { isAndroid: () => false },
     '@/features/account/account': { useAccount: () => ({ profile }) },
     '@/features/workspace/music-navigation': { useMusicNavigation: () => ({ navigate() {} }) },
+    '@/lib/platform': { isAndroid: () => false },
     '@/lib/player': {
       usePlayer: () => player,
       getPlayer: () => player,

@@ -1,0 +1,236 @@
+.welcome-page {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(56px, 8vh, 72px) clamp(24px, 8vw, 160px) 16px;
+  background:
+    radial-gradient(
+      circle at 8% 8%,
+      color-mix(in oklch, var(--music-accent) 16%, transparent),
+      transparent 28rem
+    ),
+    radial-gradient(
+      circle at 92% 88%,
+      color-mix(in oklch, var(--primary) 10%, transparent),
+      transparent 30rem
+    ),
+    var(--background);
+}
+
+.welcome-page.welcome-intro-page {
+  padding-bottom: clamp(56px, 8vh, 72px);
+}
+
+.welcome-app-shell {
+  background: transparent;
+}
+
+.welcome-titlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  background: transparent;
+}
+
+.welcome-titlebar-drag-region {
+  height: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.welcome-titlebar-controls {
+  display: flex;
+  height: 100%;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.welcome-shell {
+  display: flex;
+  width: min(1120px, 100%);
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  margin: 0 auto;
+}
+
+.welcome-section-kicker {
+  color: var(--music-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.welcome-steps {
+  padding: 0 0 18px;
+}
+
+.welcome-step-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--border) 78%, transparent);
+  border-radius: 24px;
+  background: color-mix(in oklch, var(--card) 72%, transparent);
+  box-shadow: 0 20px 60px color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
+.welcome-panel-heading {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+}
+
+.welcome-panel-heading h2 {
+  margin-top: 5px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.welcome-panel-heading p:last-child {
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.welcome-step-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+  scrollbar-width: thin;
+}
+
+.welcome-step-content.is-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-step-content.is-privacy {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.welcome-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(8px, 4vh, 48px) 0;
+  text-align: center;
+}
+
+.welcome-intro-icon {
+  width: clamp(72px, 16vh, 112px);
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+  border-radius: 23%;
+  box-shadow: 0 16px 40px color-mix(in oklch, var(--foreground) 18%, transparent);
+}
+
+.welcome-intro h2 {
+  font-size: clamp(24px, 4vh, 32px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.welcome-intro p {
+  max-width: 24em;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.welcome-intro button {
+  margin-top: 14px;
+}
+
+.welcome-step-content > section {
+  border: 0;
+  padding: 0;
+}
+
+.welcome-step-content > section > div:first-child {
+  display: none;
+}
+
+.welcome-personalization {
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+}
+
+.welcome-personalization > div {
+  height: auto;
+  gap: 18px;
+}
+
+.welcome-personalization > div > div:first-child {
+  flex: 0 0 auto;
+}
+
+.welcome-personalization .settings-card {
+  padding: 14px 18px;
+}
+
+.welcome-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 2px 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .welcome-page {
+    padding-inline: 24px;
+  }
+
+  .welcome-step-line {
+    width: clamp(16px, 7vw, 48px);
+  }
+}
+
+@media (max-width: 520px) {
+  .welcome-page {
+    padding-inline: 16px;
+  }
+
+  .welcome-panel-heading {
+    padding: 16px;
+  }
+
+  .welcome-step-content {
+    padding: 14px 16px 16px;
+  }
+
+  .welcome-footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .welcome-footer > div {
+    justify-content: space-between;
+  }
+}

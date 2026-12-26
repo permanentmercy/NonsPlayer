@@ -1,13 +1,14 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowRight, Play } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { formatTime, nativeCall, usePlayer, type Track } from '@/lib/player'
-import { Cover } from '@/components/music/cover'
+import { ActionButton } from '@/components/music/action-button'
 import { PlayingIndicator } from '@/components/music/playing-indicator'
 import { SongContextMenu } from '@/components/music/song-actions'
 import { trackDisplayTitle } from '@/components/music/track-title'
 import { TrackIdentity } from '@/components/music/track-identity'
+import { TrackCoverButton } from '@/components/music/track-cover-button'
 import { useInterfaceDensity } from '@/features/settings/appearance/use-interface-density'
 import { QueueControls } from './queue-controls'
 
@@ -58,18 +59,13 @@ const QueuePanelTrackCard = memo(function QueuePanelTrackCard({
           mode={density}
           showSource
           cover={
-            <button
-              type="button"
+            <TrackCoverButton
+              track={track}
               disabled={!isTauri()}
-              aria-label={`播放 ${track.title}`}
               onClick={onPlay}
               className="queue-track-cover"
-            >
-              <Cover size="small" cover={track.cover} className="track-identity-cover" />
-              <span className="queue-track-cover-play">
-                <Play aria-hidden="true" />
-              </span>
-            </button>
+              playClassName="queue-track-cover-play"
+            />
           }
         />
       </div>
@@ -156,15 +152,16 @@ export function QueuePanel({
         <div className="queue-panel-summary">
           <div className="queue-panel-title-row">
             <h2>播放列表</h2>
-            <button
-              type="button"
+            <ActionButton
+              variant="ghost"
+              size="icon-sm"
               className="queue-panel-open"
               aria-label="打开完整播放列表"
               title="打开完整播放列表"
               onClick={onPage}
             >
               <ArrowRight aria-hidden="true" />
-            </button>
+            </ActionButton>
           </div>
           <p>{state.queue.length} 首歌</p>
         </div>

@@ -248,13 +248,37 @@
       "pattern": "\\S",
       "description": "插件功能描述，纯文本；可省略。"
     },
+    "authors": {
+      "type": ["array", "null"],
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "\\S"
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^https?://\\S+$"
+          }
+        }
+      },
+      "description": "插件作者，可省略；存在时为 1 至 8 位，link 为可选的公开 HTTP(S) 链接。商店上架条目必填。"
+    },
     "repository": {
       "type": ["string", "null"],
       "minLength": 1,
       "maxLength": 2048,
       "format": "uri",
       "pattern": "^https?://\\S+$",
-      "description": "代码仓库 HTTP(S) 链接，不含凭证；可省略，Rust 校验 URL。"
+      "description": "公开的 HTTP(S) 代码仓库链接，可省略；商店上架条目必填。Rust 校验 URL。"
     },
     "fileRoots": {
       "type": "array",

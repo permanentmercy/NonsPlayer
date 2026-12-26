@@ -53,6 +53,7 @@ import {
 import { mobileTabOrder, swipeTargets, useMobileTabs } from '@/features/mobile/mobile-tabs'
 import { useMobileBatchActive } from '@/features/mobile/mobile-batch-state'
 
+const RecognitionPage = lazy(() => import('@/features/recognition/recognition-page'))
 const PerformanceProbe = lazy(() => import('@/features/performance/performance-probe'))
 const DesktopPlaybackBar = lazy(() =>
   import('@/features/playback/bar/playback-bar').then((mod) => ({ default: mod.PlaybackBar }))
@@ -643,23 +644,26 @@ export function MusicWorkspace({
                                 title={
                                   page.view === 'settings'
                                     ? (settingsSection?.label ?? '设置')
-                                    : page.view === 'search'
-                                      ? '搜索'
-                                      : (page.collection?.name ??
-                                        (
-                                          {
-                                            accounts: '音乐账号',
-                                            queue: '播放队列',
-                                            discover: page.query === 'daily' ? '每日推荐' : '发现',
-                                            local: '媒体库',
-                                            'local-artist': '艺人',
-                                            'local-album': '专辑',
-                                            'local-playlist': '歌单',
-                                            'aggregate-playlist': '聚合歌单',
-                                            'streaming-playlist': '歌单'
-                                          } as Record<string, string>
-                                        )[page.view] ??
-                                        '音乐')
+                                    : page.view === 'recognize'
+                                      ? '听歌识曲'
+                                      : page.view === 'search'
+                                        ? '搜索'
+                                        : (page.collection?.name ??
+                                          (
+                                            {
+                                              accounts: '音乐账号',
+                                              queue: '播放队列',
+                                              discover:
+                                                page.query === 'daily' ? '每日推荐' : '发现',
+                                              local: '媒体库',
+                                              'local-artist': '艺人',
+                                              'local-album': '专辑',
+                                              'local-playlist': '歌单',
+                                              'aggregate-playlist': '聚合歌单',
+                                              'streaming-playlist': '歌单'
+                                            } as Record<string, string>
+                                          )[page.view] ??
+                                          '音乐')
                                 }
                                 description={
                                   page.view === 'settings'
@@ -699,6 +703,16 @@ export function MusicWorkspace({
                                   onError={onError}
                                   onNotice={showNotice}
                                 />
+                              </Suspense>
+                            ) : view === 'recognize' ? (
+                              <Suspense
+                                fallback={
+                                  <MusicPage>
+                                    <p role="status">正在加载…</p>
+                                  </MusicPage>
+                                }
+                              >
+                                <RecognitionPage onError={onError} />
                               </Suspense>
                             ) : view === 'local-playlist' && page.collection?.localId ? (
                               <Suspense
