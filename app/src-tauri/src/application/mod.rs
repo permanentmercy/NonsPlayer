@@ -925,16 +925,9 @@ pub fn run() {
         }
     }
     #[cfg(desktop)]
-    if autostart::launched_by_autostart() {
-        for window in &mut context.config_mut().app.windows {
-            if window.label == "main" {
-                window.visible = false;
-            }
-        }
-    }
-    if crate::infrastructure::directories::portable().is_some() {
-        // Absolute WebView paths must be supplied through the builder, not WindowConfig.
-        for window in &mut context.config_mut().app.windows {
+    for window in &mut context.config_mut().app.windows {
+        if window.label == "main" {
+            // Build once, after SQLite and the runtime monitor list are available.
             window.create = false;
         }
     }
@@ -981,15 +974,6 @@ pub fn run() {
                     error,
                 );
             }
-            #[cfg(windows)]
-            if let Some(data) = crate::infrastructure::directories::portable() {
-                for config in &app.config().app.windows {
-                    tauri::WebviewWindowBuilder::from_config(app, config)?
-                        .initialization_script(if crate::performance::root().is_some() { "window.__NONS_PERFORMANCE__ = true;" } else { "" })
-                        .data_directory(data.join("webview"))
-                        .build()?;
-                }
-            }
             #[cfg(not(feature = "plugin-probe"))]
             let data = match crate::infrastructure::directories::portable() {
                 Some(data) => data.to_path_buf(),
@@ -1028,20 +1012,7 @@ pub fn run() {
             }
             let store = Arc::new(storage::Store::open(&data.join("nons.sqlite3"))?);
             #[cfg(desktop)]
-            if autostart::launched_by_autostart() {
-                let silent = autostart::silent_startup_enabled(&store).unwrap_or_else(|error| {
-                    crate::infrastructure::diagnostics::warn(
-                        "autostart.silent_startup.startup_read",
-                        error,
-                    );
-                    false
-                });
-                if !silent {
-                    let window = app.get_window("main").ok_or("主窗口不可用")?;
-                    window.show().map_err(|e| e.to_string())?;
-                    window.set_focus().map_err(|e| e.to_string())?;
-                }
-            }
+            crate::platform::window_state::create_main_window(app, &store)?;
             if crate::performance::root().is_some() {
                 store.set_setting("anonymousTelemetryEnabled", "false")?;
                 store.set_setting("updateAutoCheck", "false")?;

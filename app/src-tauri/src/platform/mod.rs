@@ -15,3 +15,5 @@ pub(crate) mod main_webview;
 pub(crate) mod main_webview;
 #[cfg(desktop)]
 pub(crate) mod notifications;
+#[cfg(desktop)]
+pub(crate) mod window_state;
